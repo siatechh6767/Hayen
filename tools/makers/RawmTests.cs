@@ -1,0 +1,17 @@
+using System;using System.Linq;using System.Web.Script.Serialization;using Hayen;
+static class RawmTests{
+ public static readonly Device[] Devices={new SimRawm().Device,new SimRawm{Pid=0x2330}.Device};
+ static string Text(SimRawm x){return new JavaScriptSerializer().Serialize(x.State.OrderBy(k=>k.Key).ToDictionary(k=>k.Key,k=>k.Value));}
+ public static void Run(Action<string,bool> Ok){
+  var x=new SimRawm();var c=MakerTests.Make(x);Ok("RAWM SH01 Pro: read, nothing written",c.Info.Name=="RAWM SH01 Pro"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==0&&c.Base.Motion&&!c.Base.Hyper&&!c.Base.Snap&&!c.Info.View&&!c.MsTrusted&&x.Records==0);
+  x.State["cpi"]=3200;x.State["polling"]=4000;x.State["lod"]=2;x.State["as"]=1;x.State["rctrl"]=1;var want=Text(x);x.State["cpi"]=800;x.State["polling"]=1000;x.State["lod"]=1;x.State["as"]=0;x.State["rctrl"]=0;MakerTests.Put(c,p=>{p.DPI=3200;p.Polling=4000;p.LOD=1;p.Snap=true;p.Hyper=true;return p;});
+  Ok("RAWM: written, everything else kept",!c.Bad&&c.Base.DPI==3200&&x.Records==1&&Text(x)==want);Ok("RAWM: record bytes",BitConverter.ToString(x.Sent)=="03-32-24-94-39-03-2D-15-80-0C-A0-0F-30-03-90-01-20-03-40-06-00-02-00-00-00-00-00-02-02-01-02-01-FD-01-01-03-01-02-03-FF-02-04-10-3C-0F-01-02-84-82-00");
+  foreach(int d in new[]{50,42000}){int v=d;MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("RAWM: "+d+" DPI",!c.Bad&&c.Base.DPI==d);}x.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("RAWM: ignored change reported",c.Bad&&c.Base.DPI==42000);
+  x=new SimRawm();x.State["cpi"]=800L|1600L<<16;x.State["cpi_l"]=new long[]{800L|1600L<<16,400};x.State["kd"]=Enumerable.Repeat(5L,30).ToArray();x.State.Remove("crc");x.State["polling"]=2000;want=Text(x);x.State["polling"]=1000;c=MakerTests.Make(x);MakerTests.Put(c,p=>{p.Polling=2000;return p;});Ok("RAWM: long record, different X and Y kept",!c.Bad&&x.Sent[2]==0x15&&x.Sent.Length>62&&Text(x)==want);
+  x=new SimRawm();x.State.Remove("bl");c=MakerTests.Make(x);Ok("RAWM: incomplete description can only be looked at",c.Ms!=null&&c.Info.View&&c.Base.DPI==800);MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("RAWM: and is never written",x.Records==0);
+  x=new SimRawm{On=false};c=MakerTests.Make(x);Ok("RAWM receiver: asleep",c.Ms==null&&c.Items[0].Asleep);x.On=true;c.Poll().Wait();Ok("RAWM receiver: wakes up",c.Ms!=null);x=new SimRawm{Pid=0x2330};c=MakerTests.Make(x);Ok("RAWM: on its cable",c.Info.Name=="RAWM SH01 Pro"&&c.Base.DPI==800);
+  x=new SimRawm{Pid=0x2330,Raw="{\"cpi\":12"};c=MakerTests.Make(x);Ok("RAWM: a reply that makes no sense is not shown",c.Ms==null&&c.Items[0].Url==null);x=new SimRawm();x.State["polling"]=77;c=MakerTests.Make(x);Ok("RAWM: an unknown rate is not shown",c.Ms==null);
+  Func<object,object,Power> cell=(b,h)=>{var z=new SimRawm();z.State["battery"]=b;if(h!=null)z.State["chr"]=h;var k=MakerTests.Make(z);if(k.Base.DPI!=800||z.Records!=0)throw new Exception();return k.MsPower;};var w=cell(80,null);Ok("RAWM: battery, does not say whether it charges",w.Percent==80&&w.Charging==null);Ok("RAWM: charging or not",cell(100,1).Same(Power.Of(100,true))&&cell(7,0).Same(Power.Of(7,false))&&cell(7,5).Charging==null);
+  Ok("RAWM: battery nonsense not shown, the rest is",cell(0,0)==null&&cell(-5,0)==null&&cell(3900,0)==null&&cell(4294967376L,0)==null&&cell("80",0)==null);x=new SimRawm{Pid=0x2330};x.State.Remove("battery");c=MakerTests.Make(x);Ok("RAWM: battery left out",c.MsPower==null&&c.Base.DPI==800);
+ }
+}

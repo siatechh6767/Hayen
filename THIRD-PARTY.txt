@@ -1,0 +1,51 @@
+Hayen contains its own code. These projects documented the device protocols it talks to; no source files were copied.
+
+Attack Shark X3 report layout
+  https://github.com/prodmutant/Attack-Shark-X3 (MIT License)
+  Cross-checked with a packet capture published in https://github.com/Eclipse-5214/x3web
+
+Logitech HID++ 2.0 command numbers
+  https://github.com/libratbag/libratbag (MIT License)
+  Behaviour cross-checked with https://github.com/pwr-Solaar/Solaar
+
+VIA keyboard definitions
+  Not included. The app fetches the definition of a connected keyboard from https://usevia.app when it needs one.
+
+
+FGG HUB magnetic keyboards (MAD 60 V2)
+  https://github.com/egehansimarikk/fgg-hid
+
+Keychron HE and polling rate commands
+  https://github.com/Keychron/qmk_firmware (protocol facts only)
+
+DrunkDeer keyboards
+  https://github.com/jotkauser/drunkdeer-protocol
+  Cross-checked with https://github.com/deerios/DrunkDeerSDK
+
+VIA lighting commands and effect names
+  https://caniusevia.com/docs/custom_ui
+
+ATK and VXE mouse commands, model numbers and sensor ranges
+  https://github.com/NasirA1991/atk-control (MIT License, Copyright (c) 2026 Nasir A. and ATK Control contributors)
+
+Mouse commands and model numbers of Razer, LAMZU, Scyrox, VGN and the brands in docs/MICE.md, and where the 3955 sensor keeps its DPI
+  https://github.com/OpenMouse-Project/mouse-protocol (AGPL-3.0-or-later). Consulted for protocol facts only: Hayen's code was written separately and contains none of its code.
+  That project credits https://github.com/openrazer/openrazer for much of the Razer information.
+
+
+Magnetic keyboards added in 0.22 (docs/KEYBOARDS.md). All of these were consulted for protocol facts only: Hayen's code was written separately and contains none of theirs.
+  https://github.com/iainbrux/keyboard-cli (Apache-2.0): Wallhack K-001
+  https://github.com/PrimeBuild-pc/aula-win60he-tool (MIT): AULA WIN 60 HE MAX
+  https://github.com/codeleux/Kaekey (GPL-3.0): AULA WIN 68 HE MAX, Epomaker G84 HE
+  https://github.com/nadsuus/aula-hero-configurator (MIT): AULA HERO
+  https://github.com/ItzBrooksFTW/gauss (AGPL-3.0) and https://github.com/echtzeit-solutions/monsgeek-akko-linux (no licence stated): Akko, MonsGeek, Attack Shark
+  https://github.com/bobcodeemail/OpenKeyboard (MIT): SteelSeries, Attack Shark
+  https://github.com/FujiwaraChoki/omni (MIT): SteelSeries Apex Pro TKL Gen 3, Wooting 60HE v2
+  https://github.com/Ynnad242/hubless (MIT): Wooting 60HE
+  https://github.com/jxstkxrstylol/dark-flash-drivers-for-linux (MIT): darkFlash EZ68
+  https://github.com/Fried-toofuu/AEcontrol (MIT): Everglide AE64, Wuque
+  https://github.com/OpenMouse-Project/keyboard-protocol (AGPL-3.0): MCHOSE, AULA, ATK, Wuque, Redragon, Arbiter, Wooting, SteelSeries, Glorious, Attack Shark
+  "K100 Utility" (MIT): DURGOD K100
+
+Keychron keyboard definitions
+  Not included. For a Keychron keyboard missing from VIA's list, the app fetches its definition from https://launcher.keychron.com when it needs one.

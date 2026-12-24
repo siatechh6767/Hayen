@@ -1,0 +1,16 @@
+using System;using System.Linq;using Hayen;
+static class DareuTests{
+ public static readonly Device[] Devices={new SimDareu().Device};
+ static bool Cell(Core c,int level,bool? on){return c.MsPower!=null&&c.MsPower.Percent==level&&c.MsPower.Charging==on;} static bool Bare(Core c){return c.Ms!=null&&c.MsPower==null&&c.Base.DPI==800;}
+ public static void Run(Action<string,bool> Ok){
+  var x=new SimDareu();var c=MakerTests.Make(x);Ok("Dareu A950 PRO: read",c.Info.Name=="Dareu A950 PRO Mg"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Info.Rates.Last()==4000&&c.Info.Max==26000&&c.Info.Lods==null&&!c.MsTrusted);
+  Ok("Dareu A950 PRO: request bytes, reading only",x.Log.Contains("08-08-00-00-00-06-00-00-00-00-00-00-00-00-00-00-3F")&&x.Log.All(l=>l.Substring(3,2)!="07"));
+  var want=(byte[])x.Memory.Clone();want[0]=0x20;want[1]=0x35;want[16]=want[17]=63;want[19]=0xD7;MakerTests.Put(c,p=>{p.DPI=3200;p.Polling=4000;return p;});Ok("Dareu A950 PRO: written, other stages kept",!c.Bad&&c.Base.DPI==3200&&c.Base.Polling==4000&&x.Memory.SequenceEqual(want)&&x.Log.Contains("08-07-00-00-10-04-3F-3F-00-D7-00-00-00-00-00-00-DD"));
+  foreach(int d in new[]{100,12800,12850,25600,25650,26000}){int v=d;MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("Dareu A950 PRO: "+d+" DPI",!c.Bad&&c.Base.DPI==d);}Ok("Dareu A950 PRO: high part",x.Memory[16]==7&&x.Memory[18]==0x88);
+  x.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Dareu A950 PRO: ignored change reported",c.Bad&&c.Base.DPI==26000);
+  x=new SimDareu();Ok("Dareu: battery, request bytes",Cell(MakerTests.Make(x),82,false)&&x.Log.Contains("08-04-00-00-00-00-00-00-00-00-00-00-00-00-00-00-49"));foreach(int z in new[]{1,2}){x.Plug=(byte)z;Ok("Dareu: battery charging, state "+z,Cell(MakerTests.Make(x),82,true));}x.Plug=3;Ok("Dareu: battery, unknown state",Cell(MakerTests.Make(x),82,null));x.Cell=200;Ok("Dareu: nonsense battery is not shown, the rest is",Bare(MakerTests.Make(x)));
+  x=new SimDareu{On=false};c=MakerTests.Make(x);Ok("Dareu receiver: asleep",c.Ms==null&&c.Items[0].Asleep);x.On=true;c.Poll().Wait();Ok("Dareu receiver: wakes up",c.Ms!=null&&c.Base.DPI==800);
+  x=new SimDareu{Pid=0x1117};x.Memory[19]=0;c=MakerTests.Make(x);Ok("Dareu: a reply that makes no sense is not shown",c.Ms==null&&c.Items[0].Url!=null);
+  x=new SimDareu{Pid=0x1154};c=MakerTests.Make(x);Ok("Dareu A950 Wing: read",c.Info.Name=="Dareu A950 Wing"&&c.Info.Max==30000&&c.Info.Rates.Last()==8000);x=new SimDareu{Pid=0x1154,Mid=2};c=MakerTests.Make(x);Ok("Dareu A950 Wing: another mouse behind the receiver is left alone",c.Ms==null&&c.Items[0].Url!=null);
+ }
+}

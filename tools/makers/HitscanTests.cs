@@ -1,0 +1,24 @@
+using System;using System.Linq;using Hayen;
+static class HitscanTests{
+ public static readonly Device[] Devices={new SimHitscan().Device,new SimHitscan{Pid=0x300}.Device,new SimHitscanX().Device,new SimHitscanX{Pid=0x194}.Device};
+ public static void Run(Action<string,bool> Ok){
+  var s=new SimHitscan();var c=MakerTests.Make(s);Ok("Hyperlight: read",c.Info.Name=="Hitscan Hyperlight"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==0&&c.Base.Motion&&!c.Base.Hyper&&c.Info.Toggles.Length==3&&c.Info.Rates.Last()==4000&&!c.MsTrusted);
+  Ok("Hyperlight: request bytes, reading only",s.Log[0]=="08-00-00-00-02-00-00-00-00-00-00-00-00-00-00-43"&&s.Log.All(l=>l.StartsWith("08")||l.StartsWith("04")));var old=(byte[])s.Mem.Clone();s.Log.Clear();
+  MakerTests.Put(c,p=>{p.DPI=1650;p.Polling=4000;p.LOD=1;p.Motion=false;p.Hyper=p.Snap=true;return p;});Ok("Hyperlight: written",!c.Bad&&s.Mem[0]==32&&s.Mem[10]==2&&s.Mem[0xAB]==0&&s.Mem[0xAF]==1&&s.Mem[0xB1]==1);Ok("Hyperlight: DPI bytes",s.Log.Contains("07-00-00-10-04-20-20-00-15-00-00-00-00-00-00-DD"));
+  var t=new[]{0,1,10,11,16,17,18,19,0xAB,0xAC,0xAF,0xB0,0xB1,0xB2};Ok("Hyperlight: everything else kept",Enumerable.Range(0,256).All(i=>t.Contains(i)||s.Mem[i]==old[i])&&s.Log.Count(l=>l.StartsWith("07"))==6);
+  foreach(int v in new[]{50,4050,4100,25600,25700,26000}){MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("Hyperlight: "+v+" DPI",!c.Bad&&c.Base.DPI==v);}Ok("Hyperlight: 26000 is stored in nine bits",s.Mem.Skip(16).Take(4).SequenceEqual(new byte[]{3,3,0x55,0xFA}));
+  s.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Hyperlight: ignored change reported",c.Bad&&c.Base.DPI==26000);s=new SimHitscan{On=false};c=MakerTests.Make(s);Ok("Hyperlight: asleep",c.Ms==null&&c.Items[0].Asleep);s.On=true;c.Poll().Wait();Ok("Hyperlight: wakes up",c.Ms!=null);
+  s.Mem[19]^=1;Ok("Hyperlight: damaged DPI is not shown",MakerTests.Make(s).Ms==null);s=new SimHitscan{Pid=0x300};s.Mem[0xAF]=0xFF;s.Mem[0x11]=8;s.Mem[0x13]=0x3E;c=MakerTests.Make(s);Ok("Hyperlight 8K receiver: 8000 Hz, no switches when one is unreadable",c.Info.Rates.Last()==8000&&c.Info.Toggles.Length==0);MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Hyperlight: different X and Y left alone",c.Bad&&s.Mem[0x11]==8);
+
+  // 8+4=0C, 55-0C=49; 60 % on the cable is an answer the source recorded
+  foreach(int pid in new[]{0x100,0x200,0x300}){string n="Hyperlight "+pid.ToString("x")+" battery: ";s=new SimHitscan{Pid=pid};c=MakerTests.Make(s);Ok(n+"level, charging, bytes",c.MsPower!=null&&c.MsPower.Percent==60&&c.MsPower.Charging==true&&s.Log.Count(l=>l=="04-00-00-00-00-00-00-00-00-00-00-00-00-00-00-49")==1);s.Plug=0;c=MakerTests.Make(s);Ok(n+"not charging",c.MsPower!=null&&c.MsPower.Charging==false);foreach(int v in new[]{0,101}){s.Cell=v;c=MakerTests.Make(s);Ok(n+v+" is not shown, DPI is",c.MsPower==null&&c.Base.DPI==800);}}
+
+  var x=new SimHitscanX();c=MakerTests.Make(x);Ok("Hyperlight X: read behind its receiver",c.Info.Name=="Hitscan Hyperlight X"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==1&&c.Info.Max==30000&&c.Info.Toggles.Length==0);
+  Ok("Hyperlight X: request bytes, reading only",x.Log[0]=="00-00-01-06-00-8B-02-00-00-00-00-00-00-00"&&x.Log[2]=="00-00-02-0A-01-81-01-06-00-00-00-00-00-00"&&x.Log.All(l=>Convert.ToInt32(l.Substring(15,2),16)>=0x80));old=(byte[])x.Table.Clone();
+  MakerTests.Put(c,p=>{p.DPI=1650;p.Polling=8000;p.LOD=0;return p;});Ok("Hyperlight X: written",!c.Bad&&x.Rate==0x80&&x.Lod==0x87&&x.Log.Contains("00-00-02-1A-01-01-01-03-01-90-01-90-06-72"));Ok("Hyperlight X: other stages kept",x.Table.Where((b,i)=>i<6||i>9).SequenceEqual(old.Where((b,i)=>i<6||i>9)));
+  foreach(int v in new[]{50,30000}){MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("Hyperlight X: "+v+" DPI",!c.Bad&&c.Base.DPI==v);}x.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Hyperlight X: ignored change reported",c.Bad);
+  x=new SimHitscanX{Asleep=true};c=MakerTests.Make(x);Ok("Hyperlight X: asleep",c.Ms==null&&c.Items[0].Asleep);x.Asleep=false;c.Poll().Wait();Ok("Hyperlight X: wakes up",c.Ms!=null);
+  foreach(int pid in new[]{0x300,0x136,0x194}){string n="Hyperlight X "+pid.ToString("x")+" battery: ";x=new SimHitscanX{Pid=pid};c=MakerTests.Make(x);Ok(n+"level, bytes",c.MsPower!=null&&c.MsPower.Percent==82&&c.MsPower.Charging==false&&x.Log.Count(l=>l=="00-00-02-02-00-83-00-00-00-00-00-00-00-00")==1);x.Plug=1;c=MakerTests.Make(x);Ok(n+"charging",c.MsPower!=null&&c.MsPower.Charging==true);x.Plug=2;c=MakerTests.Make(x);Ok(n+"unknown state is no reply",c.MsPower==null&&c.Base.DPI==800);x.Plug=0;x.Cell=101;c=MakerTests.Make(x);Ok(n+"nonsense not shown, DPI is",c.MsPower==null&&c.Base.DPI==800);}
+  Ok("Hyperlight X: unknown mouse or stage left alone",MakerTests.Make(new SimHitscanX{Paired=0x999}).Ms==null&&MakerTests.Make(new SimHitscanX{Stage=4}).Ms==null);Ok("Hyperlight N: by cable",MakerTests.Make(new SimHitscanX{Pid=0x194}).Info.Name=="Hitscan Hyperlight N");
+ }
+}

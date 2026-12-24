@@ -1,0 +1,27 @@
+using System;using System.Linq;using Hayen;
+static class WLMouseTests{
+ public static readonly Device[] Devices={new SimWLMouse().Device,new SimWLMouse4K().Device};
+ public static void Run(Action<string,bool> Ok){
+  var s=new SimWLMouse();var c=MakerTests.Make(s);Ok("WLmouse Beast X: read",c.Info.Name=="WLmouse Beast X"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==1&&c.Base.Motion&&c.Info.Toggles.Length==3&&c.Info.Max==30000&&c.Info.Rates.Last()==8000&&!c.MsTrusted);
+  Ok("WLmouse: request bytes, reading only",s.Log[0]=="00-00-01-06-00-8B-02-00-00-00-00-00-00-00"&&s.Log.Contains("00-00-02-0A-01-81-01-06-00-00-00-00-00-00")&&s.Log.All(l=>Convert.ToInt32(l.Substring(15,2),16)>=0x80));
+  var old=(byte[])s.Table.Clone();s.Log.Clear();MakerTests.Put(c,p=>{p.DPI=1650;p.Polling=4000;p.LOD=0;p.Motion=false;p.Hyper=true;p.Snap=true;return p;});Ok("WLmouse: written",!c.Bad&&s.Rate==0x40&&s.Lod==0x87&&!s.Flags[0]&&s.Flags[1]&&s.Flags[2]);
+  Ok("WLmouse: DPI bytes, other stages kept",s.Log.Contains("00-00-02-0E-01-01-01-03-01-90-01-90-06-72")&&s.Table.Where((b,i)=>i<6||i>9).SequenceEqual(old.Where((b,i)=>i<6||i>9)));Ok("WLmouse: only page 1 written",s.Log.Where(l=>Convert.ToInt32(l.Substring(15,2),16)<0x80).All(l=>l.Substring(12,2)=="01"));
+  foreach(int v in new[]{50,30000}){MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("WLmouse: "+v+" DPI",!c.Bad&&c.Base.DPI==v);}s.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("WLmouse: ignored change reported",c.Bad&&c.Base.DPI==30000);
+  s=new SimWLMouse{On=false};c=MakerTests.Make(s);Ok("WLmouse: asleep",c.Ms==null&&c.Items[0].Asleep);s.On=true;c.Poll().Wait();Ok("WLmouse: wakes up",c.Ms!=null);s=new SimWLMouse{Rate=3};c=MakerTests.Make(s);Ok("WLmouse: a rate that is not there is not shown",c.Ms==null&&c.Items[0].Url!=null);
+  s=new SimWLMouse{Pid=0xA882,Paired=0xA885,Label="USB"};c=MakerTests.Make(s);Ok("WLmouse 1K receiver: the mouse behind it",c.Info.Name=="WLmouse Beast Mini"&&c.Info.Rates.Last()==1000);s.Paired=0;Ok("WLmouse 1K receiver: unknown mouse left alone",MakerTests.Make(s).Ms==null);
+  s=new SimWLMouse{Pid=0xA857,Mode=11,Lod=2};c=MakerTests.Make(s);MakerTests.Put(c,p=>{p.LOD=1;p.DPI=50000;return p;});Ok("Beast X V2: 50000 DPI, height keeps its mode",!c.Bad&&s.Lod==1&&s.Mode==11&&c.Base.DPI==50000&&s.Log.Any(l=>l.StartsWith("00-00-02-03-01-08-01-01-0B")));s.Lod=0x15;Ok("Beast X V2: height in between is not offered",MakerTests.Make(s).Info.Lods==null);
+  s=new SimWLMouse{NoSnap=true};s.Flags[3]=true;s.Table[8]=1;c=MakerTests.Make(s);MakerTests.Put(c,p=>{p.DPI=1600;return p;});Ok("WLmouse: different X and Y left alone",c.Info.Toggles.Length==2&&c.Bad&&s.Table[8]==1);
+
+  var k=new SimWLMouse4K();c=MakerTests.Make(k);Ok("Beast X 4K: read from profile 1",c.Info.Name=="WLmouse Beast X 4K"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==0&&c.Info.Max==26000);Ok("Beast X 4K: CRC as in the Modbus standard",WLMouse4K.Crc(System.Text.Encoding.ASCII.GetBytes("123456789"),0,9)==0x4B37);
+  Ok("Beast X 4K: request bytes, reading only",k.Log[0].Substring(6)=="05-01-00-00-00-00-00-00"&&k.Log[1].Substring(6)=="05-18-80-00-00-00-00-00"&&k.Log[5].Substring(6)=="05-15-E0-00-00-00-00-00"&&k.Log.All(l=>l.Substring(6,2)=="05"));
+  old=(byte[])k.Mem.Clone();k.Log.Clear();MakerTests.Put(c,p=>{p.DPI=1650;p.Polling=4000;p.LOD=1;return p;});Ok("Beast X 4K: written, high speed off at 4000 Hz",!c.Bad&&k.Mem[128+25]==0x72&&k.Mem[128+26]==6&&k.Mem[139]==5&&k.Mem[138]==0&&k.Mem[141]==1&&!k.Open1);
+  var touched=new[]{138,139,141,153,154};Ok("Beast X 4K: everything else kept, only changed pieces sent",Enumerable.Range(0,1024).All(i=>touched.Contains(i)||k.Mem[i]==old[i])&&k.Log.Where(l=>l.Substring(6,2)=="06").Select(l=>l.Substring(9,8)).SequenceEqual(new[]{"18-80-00","18-98-00"}));
+  foreach(int v in new[]{50,26000}){MakerTests.Put(c,p=>{p.DPI=v;return p;});Ok("Beast X 4K: "+v+" DPI",!c.Bad&&c.Base.DPI==v);}k.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Beast X 4K: ignored change reported, session closed",c.Bad&&!k.Open1);
+  k=new SimWLMouse4K{On=false};c=MakerTests.Make(k);Ok("Beast X 4K: asleep",c.Ms==null&&c.Items[0].Asleep);k.On=true;c.Poll().Wait();Ok("Beast X 4K: wakes up",c.Ms!=null);k.Mem[0]=99;Ok("Beast X 4K: nonsense not shown",MakerTests.Make(k).Ms==null);
+  Func<SimWLMouse,int,bool?,bool> cell=(m,p,on)=>{var q=MakerTests.Make(m);return q.Base.DPI==800&&q.MsPower!=null&&q.MsPower.Percent==p&&q.MsPower.Charging==on;};s=new SimWLMouse();Ok("WLmouse Beast X: battery",cell(s,82,false));Ok("WLmouse: battery request bytes",s.Log.Contains("00-00-02-02-00-83-00-00-00-00-00-00-00-00"));
+  Ok("WLmouse: charging, on the cable, behind the 1K receiver",cell(new SimWLMouse{Cell=100,Plug=1},100,true)&&cell(new SimWLMouse{Pid=0xA884,Cell=1,Plug=1},1,true)&&cell(new SimWLMouse{Pid=0xA882,Paired=0xA883,Label="USB"},82,false)&&cell(new SimWLMouse{Pid=0xA856},82,false));Ok("WLmouse: unknown charging code",cell(new SimWLMouse{Plug=2},82,null));
+  foreach(int v in new[]{0,101,255,-1}){c=MakerTests.Make(new SimWLMouse{Cell=v});Ok("WLmouse: battery "+v+" not shown, the rest is",c.MsPower==null&&c.Base.DPI==800);}
+  k=new SimWLMouse4K();c=MakerTests.Make(k);Ok("Beast X 4K: battery not known, nothing asked",c.MsPower==null&&c.Base.DPI==800&&k.Log.All(l=>l.Substring(6,2)=="05"));
+  Ok("WLmouse: "+WLMouseModels.Count+" numbers",WLMouseModels.Count==24);Ok("WLmouse: screen interface not touched",Maker.Of(new Device{Vendor=0x36A7,Product=0xA856,Page=0xFFFF,Feature=513})==null);
+ }
+}

@@ -1,0 +1,15 @@
+using System;using System.Linq;using Hayen;
+static class PulsarTests{
+ public static readonly Device[] Devices={new SimPulsar().Device,new SimPulsar{Pid=0x7401}.Device};
+ static bool Cell(Core c,int percent,bool? on){return c.MsPower!=null&&c.MsPower.Percent==percent&&c.MsPower.Charging==on;}
+ public static void Run(Action<string,bool> Ok){
+  var x1=new SimPulsar();var c=MakerTests.Make(x1);Ok("Pulsar X3: read, polling shown only",c.Info.Name=="Pulsar X3"&&c.Base.DPI==800&&c.Info.Rates.SequenceEqual(new[]{1000})&&c.Info.Lods.Length==3&&!c.MsTrusted);Ok("Pulsar X3: request bytes, reading only",x1.Log[0]=="00-05-82-05-00-00-00-00-00-00-00-00"&&x1.Log.All(l=>Convert.ToInt32(l.Substring(6,2),16)>=0x80));
+  MakerTests.Put(c,p=>{p.DPI=1600;p.LOD=0;p.Snap=true;return p;});Ok("Pulsar X3: written",!c.Bad&&x1.Dpi==1600&&x1.DpiY==1600&&x1.Lod==0&&x1.Flags[2]&&x1.Log.Contains("00-05-02-05-00-00-01-40-06-40-06-00"));x1.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Pulsar X3: ignored change reported",c.Bad&&c.Base.DPI==1600);
+  x1=new SimPulsar{Pid=0x5403,Rate=8000,On=false};c=MakerTests.Make(x1);Ok("Pulsar 8K dongle: asleep",c.Ms==null&&c.Items[0].Asleep);x1.On=true;c.Poll().Wait();Ok("Pulsar 8K dongle: 8000 Hz shown",c.Base.Polling==8000);x1.Dpi=0;c=MakerTests.Make(x1);Ok("Pulsar: a reply that makes no sense is not shown",c.Ms==null&&c.Items[0].Url!=null);
+  foreach(int pid in new[]{0x5405,0x7401}){x1=new SimPulsar{Pid=pid};c=MakerTests.Make(x1);Ok("Pulsar Pro "+pid.ToString("x")+": read",c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==1&&c.Base.Motion);MakerTests.Put(c,p=>{p.DPI=3000;p.Polling=8000;p.LOD=2;p.Motion=false;return p;});Ok("Pulsar Pro "+pid.ToString("x")+": written, other stages kept",!c.Bad&&x1.Dpi==3000&&x1.DpiY==3000&&x1.Rate==8000&&x1.Lod==2&&!x1.Flags[0]&&x1.Others[0]==400&&x1.Others[2]==3200&&x1.Log.Any(l=>l.StartsWith("C3-01"))==(pid==0x5405));}
+  x1=new SimPulsar{Pid=0x5405,NoSwitches=true,DpiY=400};c=MakerTests.Make(x1);Ok("Pulsar Pro: refused switches are not offered",c.Info.Toggles.Length==0&&c.Ms!=null);x1.Log.Clear();MakerTests.Put(c,p=>{p.DPI=1600;return p;});Ok("Pulsar Pro: different X and Y left alone",c.Bad&&x1.DpiY==400);
+  x1=new SimPulsar();c=MakerTests.Make(x1);Ok("Pulsar X3: battery, charging not told",Cell(c,76,null)&&x1.Log.Contains("00-08-81-01-00-00-00-00-00-00-00-00"));foreach(int v in new[]{0,101,255}){c=MakerTests.Make(new SimPulsar{Cell=v});Ok("Pulsar X3: battery "+v+" not shown, the rest is",c.MsPower==null&&c.Base.DPI==800);}
+  c=MakerTests.Make(new SimPulsar{Stale=true});Ok("Pulsar X3: full reply without a level",c.MsPower==null&&c.Base.DPI==800);
+  foreach(int pid in new[]{0x5405,0x7401}){x1=new SimPulsar{Pid=pid};c=MakerTests.Make(x1);string b="Pulsar Pro "+pid.ToString("x")+": battery ";Ok(b+"charging",Cell(c,76,true)&&x1.Log.Contains("B4-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"));Ok(b+"not charging, unknown state",Cell(MakerTests.Make(new SimPulsar{Pid=pid,Plug=0}),76,false)&&Cell(MakerTests.Make(new SimPulsar{Pid=pid,Plug=5}),76,null));c=MakerTests.Make(new SimPulsar{Pid=pid,Cell=180});Ok(b+"nonsense not shown",c.MsPower==null&&c.Base.DPI==800);}
+ }
+}

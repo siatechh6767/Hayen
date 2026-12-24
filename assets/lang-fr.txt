@@ -1,0 +1,306 @@
+마지막 입력 우선	Dernière touche
+둘 다 취소	Neutre
+첫 번째 키 우선	Première touche
+두 번째 키 우선	Deuxième touche
+깊이 누른 키 우선	La plus enfoncée
+백라이트	Rétroéclairage
+효과 {0}	Effet {0}
+꺼짐	Désactivé
+단색	Fixe
+숨쉬기	Respiration
+언더글로	Underglow
+키보드가 조명 요청을 거부함	Le clavier a refusé la demande d’éclairage
+USB 키보드	Clavier USB
+USB 마우스	Souris USB
+연결됨 · Hayen에서 설정할 수 없는 모델	Connecté · non réglable dans Hayen
+감지됨 · 공식 웹에서 설정	Détecté · à régler sur le site officiel
+키보드 정보가 올바르지 않습니다.	Le fichier du clavier n’est pas valide.
+VIA용 키보드 JSON 파일이 아닙니다.	Ce n’est pas un fichier JSON de clavier VIA.
+켜짐	Activé
+없음	Aucun
+투명	Transparent
+고급 키	Touche avancée
+장치를 연결하면 자동으로 검색합니다.	Appareils détectés dès leur branchement.
+연결 대기 중	Non connecté
+검색 완료 · 연결된 장치 없음	Recherche finie · rien de connecté
+검색 완료 · 장치 {0}개	Recherche finie · appareils : {0}
+{0} 연결됨	{0} connecté
+{0} 연결 해제	{0} déconnecté
+장치 응답 없음	L’appareil ne répond pas
+장치 감지 · VIA 확인 필요	Détecté · VIA non vérifié
+장치 감지 · 키보드 정보 없음	Détecté · disposition indisponible
+연결됨 · VIA {0} · {1} 레이어	Connecté · VIA {0} · {1} couches
+연결됨 · 마그네틱 키보드	Connecté · clavier magnétique
+장치 감지 · 지원하지 않는 모델이거나 응답 없음	Détecté · modèle non pris en charge ou sans réponse
+마우스 전원을 켜거나 움직여 주세요	Allumez ou bougez la souris
+연결됨 · 현재 값을 읽을 수 없는 모델	Connecté · modèle illisible
+연결됨 · {0} DPI	Connecté · {0} DPI
+연결됨 · 마지막으로 보낸 값 표시	Connecté · dernières valeurs envoyées
+연결됨 · 변경 대기	Connecté · changements en attente
+연결됨 · 설정 읽기 완료	Connecté · réglages lus
+선택: {0}	Sélection : {0}
+현재 장비 설정 읽기 완료	Réglages actuels de l’appareil lus
+고급 키코드는 공식 VIA에서만 변경하세요.	Keycodes avancés : modifiables dans VIA officiel seulement.
+키 변경	Changer la touche
+레이어 {0}의 {1} 키를 {2}(으)로 변경할까요?	Sur la couche {0}, remplacer {1} par {2} ?
+변경	Changer
+현재 값이 변경되었습니다. 다시 읽으세요.	La valeur a changé. Relisez-la.
+백업을 저장하지 못해 변경하지 않았습니다.	Rien changé : sauvegarde impossible.
+장비에서 변경 값 확인 완료	Changement vérifié sur l’appareil
+변경 허용	Autoriser
+화면의 배열과 키 이름이 실제 키보드와 같은가요? 다르면 허용하지 마세요. 허용하면 이 키보드의 키를 바꿀 수 있습니다.	La disposition et le nom des touches à l’écran correspondent-ils à votre clavier ? Sinon, n’autorisez pas. Après autorisation, ses touches peuvent être modifiées.
+허용	Autoriser
+키 변경을 허용했습니다.	Modification des touches autorisée
+{0} 추가됨 · 연결하면 사용할 수 있습니다	{0} ajouté · branchez-le pour l’utiliser
+현재 값 불일치 · 복구 중단	Valeur différente · annulation stoppée
+직전 변경 복구 완료	Dernier changement annulé
+연결된 키보드의 전체 레이어 키맵 저장 완료	Keymap de toutes les couches enregistrée
+저장된 키보드 프로필 없음	Aucun profil de clavier enregistré
+프로필이 현재 키보드와 일치하지 않습니다.	Ce profil ne correspond pas à ce clavier.
+기본 키 변경 없음 · 고급 키 {0}개 제외	Aucune touche de base à changer · {0} avancées ignorées
+키보드 프로필 복원	Restaurer le profil clavier
+{0}개 기본 키를 복원합니다. 고급 키 {1}개는 제외됩니다. 계속할까요?	Restaurer {0} touches de base ? {1} touches avancées seront ignorées.
+복원	Restaurer
+백업 저장 실패 · 복원 중단	Sauvegarde échouée · restauration stoppée
+{0}개 복원 후 중단: {1}	Arrêt après {0} touches : {1}
+기본 키 {0}개 복원 완료 · 고급 키 {1}개 제외	{0} touches de base restaurées · {1} avancées ignorées
+변경 사항을 적용하면 실제 장비에 반영됩니다.	Appuyez sur Appliquer pour envoyer à l’appareil.
+장치에서 확인한 설정	Réglages identiques à l’appareil
+고급 키 공간이 가득 찼습니다.	Plus de place pour d’autres touches avancées.
+스위치 설정	Réglages switchs
+이 키보드는 현재 설정을 읽을 수 없습니다. 적용하면 모든 키의 입력 지점, 래피드 트리거, SOCD가 화면의 값으로 바뀌고 이전 값으로 자동 복구할 수 없습니다.	Ce clavier ne peut pas indiquer ses réglages actuels. Appliquer remplace l’activation, le Rapid Trigger et le SOCD de toutes les touches par les valeurs à l’écran, et les anciennes valeurs ne peuvent pas être restaurées automatiquement.
+표시된 값을 키보드에 적용할까요? 지금 값은 먼저 파일로 백업합니다.	Appliquer ces valeurs au clavier ? Les valeurs actuelles sont d’abord sauvegardées dans un fichier.
+표시된 값을 키보드로 보낼까요? 이 키보드는 적용 결과를 앱에서 모두 확인할 수 없습니다.	Envoyer ces valeurs au clavier ? L’application ne peut pas vérifier tous les résultats sur ce clavier.
+적용	Appliquer
+장치 값이 바뀌어 새로 읽었습니다. 다시 확인하세요.	Les valeurs de l’appareil avaient changé et ont été relues. Vérifiez-les.
+전송 실패: {0}	Échec de l’envoi : {0}
+키보드로 전송 완료 · 일부 값은 앱에서 확인할 수 없습니다	Envoyé au clavier · certaines valeurs invérifiables
+실제 값 확인 실패 · 재연결 필요	Valeurs non vérifiées · reconnectez
+일부 적용 실패 · 확인된 현재 값을 표시합니다: {0}	Application partielle · valeurs vérifiées : {0}
+일부 설정 값이 일치하지 않습니다.	Certains réglages ne concordent pas.
+스위치 설정 적용 및 저장 값 확인 완료	Réglages des switchs appliqués et vérifiés
+프로필 저장 완료	Profil enregistré
+저장된 프로필 없음	Aucun profil enregistré
+프로필 불러오기 완료 · 적용 버튼으로 장치에 반영	Profil chargé · Appliquer pour l’envoyer
+조명 적용 및 저장 값 확인 완료	Éclairage appliqué et vérifié
+키보드가 지원하는 가장 가까운 값으로 적용했습니다.	Valeurs prises en charge les plus proches appliquées.
+폴링 레이트	Polling rate
+{0} Hz로 바꿀까요? 키보드가 잠깐 다시 연결될 수 있습니다.	Passer à {0} Hz ? Le clavier peut se reconnecter brièvement.
+폴링 레이트 {0} Hz 적용 확인 완료	Polling rate {0} Hz appliqué et vérifié
+현재 하드웨어 설정 읽기 완료	Réglages actuels lus sur l’appareil
+마우스 설정	Réglages souris
+표시된 값을 실제 마우스에 적용할까요?	Appliquer ces valeurs à la souris ?
+장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.	L’appareil a changé. Relisez ses valeurs.
+설정 확인 실패	Vérification des réglages impossible
+마우스 설정 적용 및 실제 저장 값 확인 완료	Réglages souris appliqués et valeurs enregistrées vérifiées
+표시된 값을 적용할까요? 내장 프로필은 그대로 두고 임시로 바꾸며, 그동안 내장 프로필의 버튼 설정은 쉬게 됩니다. G HUB가 켜져 있으면 값이 다시 바뀔 수 있으니 먼저 종료하세요.	Appliquer ces valeurs ? Changement temporaire : les profils intégrés sont conservés, mais leurs réglages de boutons sont suspendus. Quittez d’abord G HUB, sinon il peut rétablir les valeurs.
+적용 확인 완료 · 다시 연결하면 내장 프로필로 돌아갑니다	Appliqué et vérifié · reconnecter rétablit le profil intégré
+내장 프로필로 되돌렸습니다.	Retour au profil intégré.
+정말 X3인지 확인하세요. 같은 수신기를 쓰는 다른 모델일 수 있습니다. 이 마우스는 현재 설정을 읽을 수 없어서, 적용하면 DPI 단계·색상·센서 설정이 모두 새 값으로 바뀌고 이전 값으로 자동 복구할 수 없습니다.	Vérifiez qu’il s’agit bien d’une X3 ; d’autres modèles peuvent utiliser le même récepteur. Ses réglages sont illisibles : appliquer remplace tous les paliers DPI, couleurs et options du capteur, et les anciennes valeurs ne peuvent pas être restaurées automatiquement.
+표시된 값을 X3로 보낼까요? 이 마우스는 적용 결과를 앱에서 확인할 수 없습니다.	Envoyer ces valeurs à la X3 ? L’application ne peut pas vérifier le résultat sur cette souris.
+X3로 전송 완료 · 실제 값은 앱에서 확인할 수 없습니다	Envoyé à la X3 · invérifiable par l’application
+장치에서 확인된 프로필 저장 완료	Profil souris enregistré
+프로필 값이 올바르지 않습니다.	Le profil contient des valeurs non valides.
+키보드 응답 없음	Le clavier ne répond pas
+연결된 키보드 모델 미확인	Modèle de clavier inconnu
+설정 적용 확인 실패	Réglage non vérifié
+키보드 정보 응답 미확인	Infos du clavier non vérifiables
+키보드가 요청을 거부함	Le clavier a refusé la demande
+다른 기능이 지정된 키는 바꾸지 않습니다.	Les touches ayant une autre fonction restent inchangées.
+키보드가 잠근 키입니다.	Touche verrouillée par le clavier.
+폴링레이트 미확인	Polling rate inconnu
+고급 키 정보가 맞지 않아 건드리지 않았습니다.	Rien changé : données des touches avancées incohérentes.
+파도	Vague
+구름	Nuage
+네온	Néon
+소용돌이	Vortex
+꽃	Fleur
+비행	Vol
+비	Pluie
+흐름	Flux
+색 섞기	Mélange
+물결	Ondes
+레이저	Laser
+한 점	Point unique
+퍼짐	Diffusion
+스캔	Balayage
+전환	Transition
+사용자 지정	Personnalisé
+HID 목록을 읽을 수 없습니다.	Impossible de lister les appareils HID.
+{0} 키	Touche {0}
+키 설정	Touches
+조명	Éclairage
+래피드 트리거	Rapid Trigger
+키보드	Clavier
+레이어 {0}	Couche {0}
+이전 레이어	Couche préc.
+다음 레이어	Couche suivante
+모두 선택	Tout sélectionner
+선택 해제	Effacer
+키를 선택하세요.	Choisissez une touche
+현재 값: 읽기 필요	Actuel : non lu
+이전 키	Touche précédente
+다음 키	Touche suivante
+바꿀 키	Nouvelle touche
+현재 키 읽기	Lire la touche
+장비에 적용	Appliquer
+직전 변경 복구	Annuler
+프로필 저장	Enregistrer profil
+프로필 복원	Restaurer profil
+공식 VIA	VIA officiel
+펌웨어	Firmware
+바꿀 키 선택	Choisir la touche
+되돌리기	Rétablir
+앱에서 바꿀 수 있는 조명이 없습니다	Aucun éclairage à régler ici
+이 키보드는 조명 정보를 알려 주지 않습니다. 키보드의 Fn 단축키나 공식 프로그램을 이용하세요.	Ce clavier n’indique pas son éclairage. Utilisez ses raccourcis Fn ou l’application officielle.
+효과	Effet
+이전 효과	Effet précédent
+다음 효과	Effet suivant
+효과 이름을 알려 주지 않는 키보드라서 번호로 표시합니다.	Ce clavier ne nomme pas ses effets : ils sont numérotés.
+밝기	Luminosité
+속도	Vitesse
+색상	Teinte
+진하기	Saturation
+여러 색 사용	Multicolore
+입력 지점	Point d’activation
+해제 지점	Point de relâche
+누를 때 감도	Sensib. à l’appui
+뗄 때 감도	Sensib. au relâché
+위쪽 (떼는 끝)	Haut (relâchée)
+아래쪽 (누르는 끝)	Bas (enfoncée)
+누름 깊이	Course
+숫자가 작을수록 살짝만 눌러도 입력됩니다.	Plus le nombre est petit, plus un appui léger suffit.
+데드존	Zone morte
+프로필 불러오기	Charger profil
+짝 추가	Ajouter paire
+반대 방향 키 두 개를 고르면 동시에 눌렀을 때 하나만 입력됩니다. 일부 게임은 SOCD 사용을 금지합니다.	Choisissez deux touches opposées : pressées ensemble, une seule est prise en compte. Certains jeux interdisent le SOCD.
+우선순위	Priorité
+등록된 짝이 없습니다.	Aucune paire.
+삭제	Supprimer
+바꿀 키를 선택하세요. 여러 개를 고를 수 있습니다.	Choisissez les touches à changer (plusieurs possibles).
+키 {0}개 선택됨	Touches choisies : {0}
+짝으로 묶을 키 두 개를 차례로 누르세요.	Cliquez sur les deux touches à associer.
+보기 전용	Lecture seule
+현재 값: {0} (0x{1:X4})	Actuel : {0} (0x{1:X4})
+키보드에서 프로필이 바뀌었습니다. 다시 검색하세요.	Profil changé sur le clavier. Relancez la recherche.
+값을 바꾼 뒤 적용을 누르면 실제 마우스에 반영됩니다.	Modifiez les valeurs, puis Appliquer pour la souris.
+DPI 단계와 센서 설정이 함께 바뀝니다. 적용 결과는 앱에서 확인할 수 없습니다.	Paliers DPI et options du capteur changent ensemble. L’application ne peut pas vérifier le résultat.
+Logitech 인터페이스 미확인	Interface Logitech non vérifiée
+Logitech 마우스 응답 없음	La souris Logitech ne répond pas
+DPI 값 미확인	Valeur DPI inconnue
+내장 프로필은 바꾸지 않습니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다.	Les profils intégrés restent intacts. Reconnectez la souris pour les retrouver.
+작업 공간을 준비하고 있습니다…	Préparation de l’espace de travail…
+여기에 놓으면 키보드를 추가합니다	Déposez ici pour ajouter le clavier
+장치 작업이 끝난 뒤 닫을 수 있습니다.	Fermeture possible quand l’appareil aura terminé.
+내 장비	Mes appareils
+마우스	Souris
+연결 진단	Diagnostic
+설정	Réglages
+데모 · 실제 장치 아님	Démo · appareils fictifs
+다시 검색	Actualiser
+최소화	Réduire
+최대화	Agrandir
+닫기	Fermer
+연결 상태	Connexion
+미연결	non connecté
+대기 중	En veille
+연결됨	connecté
+지금 연결된 장치입니다. 새 장치는 연결하면 자동으로 나타납니다.	Appareils connectés. Les nouveaux apparaissent au branchement.
+위쪽 칸에서 바꿀 항목을 고르세요.	Choisissez quoi modifier avec les onglets ci-dessus.
+검색된 HID 인터페이스 · 읽기 전용	Interfaces HID détectées · lecture seule
+화면과 동작을 원하는 대로 바꿔 보세요.	Personnalisez l’apparence et le comportement de Hayen.
+연결된 장치가 없습니다	Aucun appareil connecté
+키보드나 마우스를 연결하면 여기에 자동으로 나타납니다.	Branchez un clavier ou une souris : il apparaîtra ici.
+설정 열기	Ouvrir réglages
+공식 설정 열기	Réglages officiels
+현재 값 다시 읽기	Relire
+적용 대기	En attente
+DPI 50 내리기	Baisser DPI de 50
+DPI 50 올리기	Monter DPI de 50
+폴링레이트	Polling rate
+내장 프로필 사용	Profil intégré
+진단 정보 복사	Copier diagnostic
+진단 정보 복사 완료	Diagnostic copié
+클립보드를 사용할 수 없습니다.	Presse-papiers indisponible.
+HID 인터페이스 없음	Aucune interface HID
+지원	Pris en charge
+공식 웹	Site officiel
+시스템	Système
+화면 모드	Apparence
+다크	Sombre
+라이트	Clair
+배경	Arrière-plan
+은은하게	Discret
+애니메이션	Animation
+부드럽게	Fluide
+줄이기	Réduite
+장치 자동 검색	Détection auto des appareils
+폴더 열기	Ouvrir dossier
+폴더를 열 수 없습니다.	Impossible d’ouvrir le dossier.
+언어	Langue
+앱에 표시되는 언어	Langue de l’application
+다크, 라이트 또는 Windows 설정 따르기	Sombre, clair ou comme Windows
+유리 뒤에 보이는 배경	Ce qui apparaît derrière le verre
+움직임이 불편하면 줄일 수 있습니다	À réduire si les mouvements vous gênent
+키보드 정보 온라인 확인	Chercher les claviers en ligne
+파일 선택	Choisir fichier
+끄면 다시 검색 버튼으로만 찾습니다	Désactivé : recherche via Actualiser uniquement
+새 키보드의 제품 ID를 VIA(usevia.app)나 Keychron 서버로 보내 배열을 받습니다	Envoie l’ID produit d’un nouveau clavier à usevia.app ou à Keychron pour obtenir sa disposition
+키보드 추가	Ajouter clavier
+제조사가 제공하는 VIA용 JSON 파일을 고르거나 창에 끌어다 놓으세요	Choisissez le fichier JSON VIA du fabricant ou déposez-le sur la fenêtre
+프로필 폴더	Dossier profils
+저장한 키맵과 마우스 프로필 위치	Emplacement des keymaps et profils souris
+설정 초기화	Réinitialisation
+설정을 처음 상태로 되돌릴까요? 저장한 장치 프로필은 그대로 유지됩니다.	Rétablir les réglages par défaut ? Les profils d’appareils enregistrés sont conservés.
+초기화	Réinitialiser
+설정을 초기화했습니다.	Réglages réinitialisés
+설정을 저장할 수 없습니다.	Impossible d’enregistrer les réglages.
+변경 사항 적용 대기	Changements non appliqués
+장치와 통신 중	Communication avec l’appareil
+취소	Annuler
+링크를 열 수 없습니다.	Impossible d’ouvrir le lien.
+Ten Air 인터페이스 미확인	Interface Ten Air non vérifiée
+지원되지 않는 HID report 크기	Taille de report HID non prise en charge
+HID feature write 실패	Échec du HID feature write
+연결된 마우스 모델 미확인	Modèle de souris inconnu
+마우스 무선 연결 미확인	Liaison sans fil de la souris non vérifiée
+프로필 값 미확인	Valeur de profil inconnue
+DPI 단계 미확인	Palier DPI inconnu
+LOD 미확인	LOD inconnue
+DPI 범위 오류	DPI hors plage
+DPI 제어 보고서 미지원	Contrôle DPI non pris en charge
+입력 복구 응답 실패 · USB 연결을 다시 연결하세요	Saisie non rétablie · rebranchez l’USB
+DPI 적용 확인 실패	Changement de DPI non vérifié
+Attack Shark X3 인터페이스 미확인	Interface Attack Shark X3 non vérifiée
+한 가지 색	Uni
+마우스 응답 없음	La souris ne répond pas
+마우스가 요청을 거부함	La souris a refusé la demande
+가로와 세로 DPI가 다르게 설정된 마우스입니다. DPI는 공식 프로그램에서 바꾸세요.	Cette souris utilise un DPI horizontal et vertical différent. Modifiez le DPI dans l'application du fabricant.
+저장 확인 실패 · 마우스를 끄면 이전 값으로 돌아갈 수 있습니다	Enregistrement non confirmé · la souris peut revenir aux anciennes valeurs une fois éteinte
+아직 실험 단계인 모델입니다. 화면의 이름, DPI, 폴링레이트가 실제 마우스와 같은가요? 다르면 허용하지 마세요. 허용하면 이 마우스의 설정을 바꿀 수 있습니다.	La prise en charge de ce modèle est expérimentale. Le nom, le DPI et le taux d'interrogation affichés correspondent-ils à votre souris ? Sinon, n'autorisez pas les modifications. Une fois autorisé, vous pourrez changer les réglages de cette souris.
+마우스 설정 변경을 허용했습니다.	Les modifications de la souris sont maintenant autorisées.
+표시된 값을 마우스의 현재 프로필에 저장할까요? 지금 값은 먼저 파일로 백업합니다. 저장하는 동안 다른 프로필로 잠깐 바뀔 수 있습니다.	Enregistrer ces valeurs dans le profil actuel de la souris ? Les valeurs actuelles sont d'abord sauvegardées dans un fichier. La souris peut changer brièvement de profil pendant l'enregistrement.
+이 모델은 현재 값 보기만 됩니다. 센서 정보로 해석한 값이라 실제와 다를 수 있습니다.	Lecture seule. Valeurs déduites du capteur, parfois inexactes.
+Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 다시 시도하세요.	Impossible de communiquer avec la souris Razer. Fermez Razer Synapse et réessayez.
+이 모델의 폴링레이트는 보기만 됩니다. 나머지 값은 바꿀 수 있습니다.	Le taux d'interrogation est affiché seulement. Le reste est modifiable.
+현재 값을 읽을 수 없는 마우스입니다. 적용하면 화면의 값이 모두 전송됩니다.	Cette souris n'indique pas ses valeurs. Appliquer envoie tout l'affichage.
+이 마우스는 현재 설정을 읽을 수 없습니다. 화면에 표시된 값을 모두 보낼까요? 이전 값으로 자동 복구할 수 없고, 적용 결과도 앱에서 확인할 수 없습니다.	Cette souris ne peut pas indiquer ses réglages actuels. Envoyer toutes les valeurs affichées ? Les anciennes valeurs ne peuvent pas être rétablies automatiquement et l'app ne peut pas vérifier le résultat.
+마우스로 전송 완료 · 실제 값은 앱에서 확인할 수 없습니다	Envoyé à la souris · résultat non vérifiable dans l'app
+바꾼 DPI는 마우스 전원을 끄면 원래 값으로 돌아갑니다.	Le DPI choisi dure jusqu'à l'extinction de la souris.
+현재 값 보기	Voir les valeurs actuelles
+감도	Sensibilité
+적용 확인 완료 · 전원을 뺀 뒤에도 남는지는 확인되지 않았습니다	Appliqué et vérifié · la conservation après débranchement n’est pas confirmée
+이 모델은 실제 키보드로 확인된 적이 없습니다. 먼저 공식 프로그램에서 설정을 백업하세요. 화면의 배열과 값이 실제 키보드와 다르면 허용하지 마세요.	Ce modèle n’a jamais été confirmé sur un vrai clavier. Sauvegardez d’abord vos réglages dans le logiciel officiel. N’autorisez pas si la disposition ou les valeurs diffèrent de votre clavier.
+설정 변경을 허용했습니다.	Modifications autorisées.
+효과는 키보드에 저장된 그대로 유지됩니다.	L’effet reste tel qu’enregistré dans le clavier.
+업데이트 확인	Rechercher des mises à jour
+업데이트	Mettre à jour
+새 버전을 확인하는 중입니다.	Recherche d’une nouvelle version.
+최신 버전을 사용하고 있습니다.	Vous avez la dernière version.
+업데이트 정보를 확인할 수 없습니다.	La mise à jour n’a pas pu être vérifiée.
+새 버전 {0}이 있습니다.	La version {0} est disponible.
+새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 다운로드 페이지에서 Hayen.exe를 받아 쓰던 파일에 덮어쓰세요. 설정은 그대로 남습니다.	La version {0} est disponible. Vous avez la {1}. Téléchargez Hayen.exe depuis la page et remplacez votre fichier. Vos réglages sont conservés.
+페이지 열기	Ouvrir la page
+새 버전을 확인하지 못했습니다: {0}	Impossible de rechercher une nouvelle version : {0}
+배터리 {0}%	Batterie {0} %
+배터리 {0}% · 충전 중	Batterie {0} % · en charge
