@@ -56,7 +56,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ### 알아두세요
 
-- **배터리 잔량:** 무선 마우스의 잔량이 내 장비 카드와 마우스 화면에 나오고 1분마다 갱신됩니다. 실물로 확인한 것은 Ninjutso Ten Air뿐입니다. 전압이나 5~10% 단위로만 알려 주는 모델은 공식 프로그램과 숫자가 조금 다를 수 있습니다. 읽는 방법이 확실하지 않으면 표시하지 않습니다. [모델 목록](docs/MICE.md#배터리--battery)
+- **배터리 잔량:** 무선 마우스의 잔량이 내 장비 카드와 마우스 화면에 나오고 약 20초마다 갱신됩니다. 충전 중에는 초록색으로 바뀝니다(충전 여부를 알려 주는 모델만). 실물로 확인한 것은 Ninjutso Ten Air뿐입니다. 전압이나 5~10% 단위로만 알려 주는 모델은 공식 프로그램과 숫자가 조금 다를 수 있습니다. 읽는 방법이 확실하지 않으면 표시하지 않습니다. [모델 목록](docs/MICE.md#배터리--battery)
 - **Logitech:** 내장 프로필은 바꾸지 않고 임시로만 적용합니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다. G HUB는 필요 없으며, 켜져 있으면 값을 다시 바꿀 수 있습니다.
 - **Attack Shark X3:** 현재 설정을 읽을 수 없는 마우스입니다. 처음 적용하면 DPI 단계, 색상, 센서 옵션이 모두 바뀌고 자동으로 복구할 수 없습니다. 같은 수신기를 쓰는 다른 모델에는 적용하지 마세요.
 - **ATK·VXE 마우스:** 공개 프로젝트 [atk-control](https://github.com/NasirA1991/atk-control)의 통신 자료로 만들었습니다. "확인된 모델"은 그 프로젝트의 사용자들이 확인했다는 뜻이고, Hayen으로는 실물에서 아직 확인하지 못했습니다. 모델은 마우스가 직접 알려 주는 번호로 구분하므로, 같은 이름이라도 센서가 다르면 실험 단계로 나올 수 있습니다. "변경 허용"이 나오는 모델 대부분은 이름과 센서 정보만 알려져 있어 표시된 값이 실제와 다를 수 있으니 먼저 비교해 보세요. 보기 전용 모델에는 값을 쓰지 않으며, 첫 화면의 버튼으로 ATK HUB를 열 수 있습니다. 적용할 때 저장을 위해 다른 프로필로 잠깐 바뀌었다가 돌아올 수 있습니다. ATK HUB는 먼저 닫아 주세요.
@@ -143,7 +143,7 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 ### Good to know
 
-- **Battery level:** wireless mice show it on their card and on the mouse page, refreshed every minute. Only the Ninjutso Ten Air has been checked on real hardware. Models that report a voltage or steps of 5 to 10 % may differ a little from the official software. Nothing is shown where the reading is not well understood. [Models](docs/MICE.md#배터리--battery)
+- **Battery level:** wireless mice show it on their card and on the mouse page, refreshed about every 20 seconds, and turns green while charging if the model reports it. Only the Ninjutso Ten Air has been checked on real hardware. Models that report a voltage or steps of 5 to 10 % may differ a little from the official software. Nothing is shown where the reading is not well understood. [Models](docs/MICE.md#배터리--battery)
 - **Logitech:** changes are temporary and never written to the onboard profiles. Reconnect the mouse to return to them. G HUB is not needed, and may change values back while it runs.
 - **Attack Shark X3:** this mouse cannot report its settings. The first Apply replaces all DPI stages, colours and sensor options and cannot be undone automatically. Do not use it on other models that share the receiver.
 - **ATK and VXE mice** are supported from the notes of the public project [atk-control](https://github.com/NasirA1991/atk-control). "Confirmed" means confirmed by that project's users; Hayen itself has not been checked on a real one. The model comes from the number the mouse reports, so a mouse with the same name but another sensor may show as experimental. For most models that ask for "Allow Changes" just the name and sensor are known, so compare the values shown first. Hayen never writes to view-only models; the button on the first screen opens ATK HUB for them. While saving, the mouse may switch to another profile and back. Close ATK HUB first.

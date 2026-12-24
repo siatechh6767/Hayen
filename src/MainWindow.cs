@@ -160,7 +160,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.25", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.25.1", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -311,7 +311,7 @@ namespace Hayen
             var g = Ui.Rows("*", "14", "Auto"); page["mouse"] = g; var top = Ui.Cols("250", "14", "*"); g.Children.Add(top);
             var a = new Glass(28, .045, .55, 30, true); var ar = Ui.Rows("*", "Auto", "Auto", "Auto").At(20, 20, 20, 20); a.Children.Add(ar);
             hero = new Image { Source = Res.Image("mouse.png"), Stretch = Stretch.Uniform, MaxHeight = 218, Margin = new Thickness(0, 4, 0, 18) }; RenderOptions.SetBitmapScalingMode(hero, BitmapScalingMode.HighQuality); ar.Children.Add(hero); if (!info.Photo) { hero.Visibility = Visibility.Collapsed; ar.Children.Add(Ui.Icon("\uE962", 104, .9)); }
-            msState = Ui.Text("", 13, .75); msState.TextWrapping = TextWrapping.Wrap; msState.TextAlignment = TextAlignment.Center; msState.HorizontalAlignment = HorizontalAlignment.Center; cell = new Gauge { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) }; ar.Children.Add(cell.Cell(0, 1)); ar.Children.Add(msState.At(0, 0, 0, 14).Cell(0, 2));
+            msState = Ui.Text("", 13, .75); msState.TextWrapping = TextWrapping.Wrap; msState.TextAlignment = TextAlignment.Center; msState.HorizontalAlignment = HorizontalAlignment.Center; cell = new Gauge(13, true) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) }; ar.Children.Add(cell.Cell(0, 1)); ar.Children.Add(msState.At(0, 0, 0, 14).Cell(0, 2));
             reread = new Pill("현재 값 다시 읽기", async () => await core.ReadMouse(), false, 42, "\uE72C"); ar.Children.Add(reread.Cell(0, 3));
             var right = Ui.Rows("Auto", "14", "*", "14", "Auto").Cell(2); top.Add(a, right);
 

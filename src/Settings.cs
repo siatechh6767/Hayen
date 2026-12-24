@@ -36,5 +36,7 @@ namespace Hayen
         public static Color SolidHover { get { return Light ? Color.FromRgb(52, 52, 56) : Colors.White; } }
         public static Color OnSolid { get { return Light ? Color.FromRgb(250, 250, 251) : Color.FromRgb(10, 10, 11); } }
         public static Color Base { get { return Light ? Color.FromRgb(236, 236, 238) : Colors.Black; } }
+        /// <summary>The one colour in the app: a battery that is being charged. Darker on light glass, to stay readable.</summary>
+        public static Color Charge { get { return Light ? Color.FromRgb(22, 128, 58) : Color.FromRgb(48, 209, 88); } }
     }
 }

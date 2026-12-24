@@ -142,7 +142,7 @@ namespace Hayen
                 var list = bus.List(); ticks++; if (Sign(list) != signature) { hurry = 8; return Look(list, false); }
                 bool waiting = Items.Any(x => !x.Ready && (x.Asleep || x.Dev.IsVia && x.Url == null)); if (waiting && hurry > 0) { hurry--; return Look(list, false); }
                 if (ticks % 4 != 0) return null; if (waiting) return Look(list, false);
-                var fresh = new List<Action>(); foreach (var x in Items) if (x.Ready && !x.Keyboard && !x.Dev.IsShark) { Power cell; if (!Awake(x.Dev, ticks % 36 == 0, out cell)) return Look(list, false); if (cell != null && !cell.Same(x.Power)) { var y = x; fresh.Add(() => y.Power = cell); } } // the battery is asked about once a minute
+                var fresh = new List<Action>(); foreach (var x in Items) if (x.Ready && !x.Keyboard && !x.Dev.IsShark) { Power cell; if (!Awake(x.Dev, ticks % 12 == 0, out cell)) return Look(list, false); if (cell != null && !cell.Same(x.Power)) { var y = x; fresh.Add(() => y.Power = cell); } } // the battery is asked about every 20 s, so that a charger shows soon
                 foreach (var x in Items) if (x.Ready && x.Dev.IsShark && (x.Power == null || ticks % 36 == 0)) { var cell = Shark.Listen(bus, Shark.Teller(list, x.Dev), 500); if (cell != null && !cell.Same(x.Power)) { var y = x; fresh.Add(() => y.Power = cell); } } // this one speaks when it likes
                 return fresh.Count == 0 ? (Action)null : () => fresh.ForEach(f => f());
             }, true);

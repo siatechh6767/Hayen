@@ -53,7 +53,7 @@ namespace Hayen
             int a = Flag(0x0E), b = Flag(0x17); bool sw = a >= 0 && b >= 0; var p = new MouseProfile { DPI = X, Polling = Rates[hz - 1], LOD = h < 3 ? h : 0, Motion = sw && a == 1, Hyper = sw && b == 1 };
             Describe("ninjutso-v3", false, gate == null ? new int[0] : Steps(50, 45000, 50), Rates, p.Polling, h < 3 ? new[] { "Low", "Medium", "High" } : null, sw ? new[] { "Motion Sync", "HyperClick" } : null); return p;
         }
-        public override Power Battery() { int n = Get(0x12, 2)[0], on = Flag(0x11); return Power.Of(n, on < 0 ? (bool?)null : on == 1); }
+        public override Power Battery() { int n = Get(0x12, 2)[0]; bool? on = null; try { byte c = Get(0x11, 1)[0]; if (c < 3) on = c != 0; } catch { } return Power.Of(n, on); }
         void Pause(IPipe to, bool on) { var q = new byte[gate.Feature]; q[0] = 3; q[1] = (byte)(on ? 0x1B : 0x1C); q[2] = (byte)(on ? 0x1A : 0x1B); q[5] = 1; if (!to.SetFeature(q)) throw new Exception("마우스 응답 없음"); }
         /// <summary>The mouse wants its input paused while a DPI stage is stored. Whatever happens, input is resumed.</summary>
         void Dpi(int v)

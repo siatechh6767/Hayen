@@ -60,8 +60,11 @@ A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves
 
 ### 배터리 / Battery
 
-Ninjutso Ten Air만 실물에서 확인했고 나머지는 가상 장치로만 테스트했습니다. 유선 전용 모델에는 표시되지 않습니다.
-Checked on a real Ninjutso Ten Air only; the rest is simulated. Wired-only models show nothing.
+Ninjutso Ten Air만 실물에서 확인했고(충전 표시는 케이블 연결로 확인) 나머지는 가상 장치로만 테스트했습니다. 유선 전용 모델에는 표시되지 않습니다.
+Checked on a real Ninjutso Ten Air only (charging on its cable); the rest is simulated. Wired-only models show nothing.
+
+충전 중이면 배터리와 숫자가 초록색으로 바뀌고 번개가 표시됩니다. 충전 여부를 알려 주지 않는 모델은 숫자만 나옵니다.
+While charging, the battery and its number turn green with a bolt. Models that do not report charging show the number only.
 
 - **표시됨 / Shown:** Ninjutso, Logitech, Razer, ATK·VXE, LAMZU, Scyrox, VGN, Pulsar, G-Wolves, WLMouse, MCHOSE, Keychron, Angry Miao, AJAZZ, ASUS ROG (Harpe Ace Aim Lab, Harpe Ace Mini, Gladius III Wireless AimPoint), AULA SC590 Pro, Cooler Master MM712, Corsair Ironclaw RGB Wireless, Dareu, Darmoshark, Endgame Gear OP1we·XM2we, Finalmouse UltralightX, HECATE G3M Pro, Hitscan, HUAWEI GT, HyperX Haste Wireless·Haste 2 S·Haste 2 Wireless, IPI Float 88, K-snake, Orbital, Pwnage, RAWM, Redragon M719RGB-PRO, AQIRYS Polaris, ROCCAT Kone Pro Air, SteelSeries (Aerox 3·5·9, Prime, Prime Mini, Rival 3, Rival 650 Wireless), VAXEE, Xiaomi
 - **수신기로 연결했을 때만 / Through the receiver only:** Leobog GM3, AULA SC380 Pro, Motospeed X6, Redragon M690 PRO·M910-KS, Attack Shark R2·R3·X3 Pro, AJAZZ AJ159 Apex·AJ179 PRO, Xinmeng M3, Lingbao M5 Pro (블루투스도 됨 / also Bluetooth)

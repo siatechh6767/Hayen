@@ -165,19 +165,21 @@ namespace Hayen
     /// <summary>A small battery with its level beside it. Takes no room while there is nothing to show.</summary>
     public class Gauge : StackPanel
     {
-        const double Full = 19; readonly Border fill; readonly TextBlock text, bolt; Power seen;
-        public Gauge(double size = 13)
+        const double Full = 19; readonly Border fill; readonly TextBlock text, bolt; Power seen; readonly bool words; readonly SolidColorBrush cell = new SolidColorBrush(Theme.Ink(.92)), ink = new SolidColorBrush(Theme.Ink(.85));
+        /// <summary>words: also says "charging" next to the number, where there is room.</summary>
+        public Gauge(double size = 13, bool words = false)
         {
+            this.words = words;
             Orientation = Orientation.Horizontal; Visibility = Visibility.Collapsed; VerticalAlignment = VerticalAlignment.Center;
-            fill = new Border { Height = 7, CornerRadius = new CornerRadius(2), Background = Ui.W(.92), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1.5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            bolt = Ui.Icon("\uE945", 11, .95); bolt.VerticalAlignment = VerticalAlignment.Center; bolt.Margin = new Thickness(0, 0, 3, 0);
+            fill = new Border { Height = 7, CornerRadius = new CornerRadius(2), Background = cell, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(1.5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            bolt = Ui.Icon("\uE945", 11, .95); bolt.Foreground = cell; bolt.VerticalAlignment = VerticalAlignment.Center; bolt.Margin = new Thickness(0, 0, 3, 0);
             Children.Add(bolt); Children.Add(new Border { Width = 24, Height = 12, CornerRadius = new CornerRadius(4), BorderBrush = Ui.W(.55), BorderThickness = new Thickness(1), Child = fill, VerticalAlignment = VerticalAlignment.Center }); Children.Add(new Border { Width = 2, Height = 5, CornerRadius = new CornerRadius(0, 1, 1, 0), Background = Ui.W(.55), Margin = new Thickness(1, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
-            text = Ui.Text("", size, .85, FontWeights.SemiBold); text.VerticalAlignment = VerticalAlignment.Center; Children.Add(text);
+            text = Ui.Text("", size, .85, FontWeights.SemiBold); text.Foreground = ink; text.VerticalAlignment = VerticalAlignment.Center; Children.Add(text);
         }
         public void Set(Power p)
         {
             if (p == null) { seen = null; Visibility = Visibility.Collapsed; return; } if (p.Same(seen)) return; bool first = seen == null; seen = p; bool on = p.Charging == true;
-            Visibility = Visibility.Visible; bolt.Visibility = on ? Visibility.Visible : Visibility.Collapsed; text.Text = p.Percent + "%"; string s = on ? L.F("배터리 {0}% · 충전 중", p.Percent) : L.F("배터리 {0}%", p.Percent); AutomationProperties.SetName(text, s); ToolTip = s;
+            Visibility = Visibility.Visible; bolt.Visibility = on ? Visibility.Visible : Visibility.Collapsed; text.Text = on && words ? L.F("{0}% · 충전 중", p.Percent) : p.Percent + "%"; Motion.Colour(cell, on ? Theme.Charge : Theme.Ink(.92), .5); Motion.Colour(ink, on ? Theme.Charge : Theme.Ink(.85), .5); string s = on ? L.F("배터리 {0}% · 충전 중", p.Percent) : L.F("배터리 {0}%", p.Percent); AutomationProperties.SetName(text, s); ToolTip = s;
             double w = Math.Max(2.5, Full * p.Percent / 100); Motion.To(fill, WidthProperty, w, .7, Motion.Soft, 0, first ? 0 : fill.ActualWidth);
         }
     }

@@ -122,7 +122,7 @@ namespace Hayen
             stage = 0xFF; try { stage = Read(0x1C, profile)[0]; } catch { }
             if (stage > 3) throw new Exception("DPI 단계 미확인");
         }
-        public Power Battery() { int n = Read(0x12, profile)[0]; bool? on = null; try { byte c = Read(0x11, profile)[0]; if (c < 2) on = c == 1; } catch { } return Power.Of(n, on); }
+        public Power Battery() { int n = Read(0x12, profile)[0]; bool? on = null; try { byte c = Read(0x11, profile)[0]; if (c < 3) on = c != 0; } catch { } return Power.Of(n, on); } // a real Ten Air says 2 while it charges on its cable
         int ReadDpi() { var r = Read(4, profile, stage); return ((r[0] | r[1] << 8) + 1) * 50; }
         bool Flag(byte cmd, out bool supported)
         {
