@@ -1,20 +1,27 @@
 # Hayen
 
-키보드와 마우스를 한곳에서 설정하는 Windows 앱입니다. 설치 없이 exe 하나로 실행됩니다. 한국어, English, 日本語, 简体中文, Español, Deutsch, Français, Português를 지원합니다.
+**[한국어](#한국어)** · **[English](#english)**
 
-[English](README.en.md)
+키보드와 마우스를 한곳에서 설정하는 Windows 앱입니다. 설치 없이 exe 하나로 실행됩니다.<br>
+A Windows app for setting up keyboards and mice in one place. One exe, nothing to install.
 
-![홈 화면](docs/home.png)
+![홈 화면 / Home](docs/home.png)
 
-![래피드 트리거](docs/rapid.png)
+![홈 화면 (라이트) / Home, light mode](docs/home-light.png)
 
-![조명](docs/lighting.png)
+![래피드 트리거 / Rapid trigger](docs/rapid.png)
+
+![조명 / Lighting](docs/lighting.png)
+
+## 한국어
+
+앱에서 한국어, English, 日本語, 简体中文, Español, Deutsch, Français, Português를 쓸 수 있습니다.
 
 > **비공식 프로그램입니다.** CIDOO, Ninjutso, Logitech, Attack Shark, ATK, VXE, Razer, LAMZU, SteelSeries, Pulsar, Wooting, Wallhack, Akko, AULA, MCHOSE, VIA 등 어떤 회사와도 관련이 없으며, 제품 이름은 호환 기기를 설명하기 위해서만 사용합니다.
 >
 > **베타 버전입니다.** 기기 설정을 바꾸는 프로그램이니, 중요한 설정은 공식 프로그램에서 먼저 백업하세요.
 
-## 다운로드
+### 다운로드
 
 [Releases](../../releases)에서 `Hayen.exe`를 받아 실행하세요. Windows 10과 11에서 동작하도록 만들었습니다(테스트는 Windows 11에서만 했습니다).
 
@@ -22,7 +29,7 @@
 
 서명하지 않은 프로그램이라 Windows가 "PC를 보호했습니다"라고 경고할 수 있습니다. 걱정되면 소스를 확인하고 [직접 빌드](#직접-빌드)해서 쓸 수 있습니다.
 
-## 지원 기기
+### 지원 기기
 
 | 기기 | 할 수 있는 것 | 실물 확인 |
 |---|---|---|
@@ -47,7 +54,7 @@
 
 설정을 바꿀 수 없는 제품(Razer 키보드, Venom 60 HE, Glorious GMMK 3 HE, DURGOD K100 등)은 인식만 하고 "공식 설정 열기" 버튼을 보여 줍니다.
 
-## 알아두세요
+### 알아두세요
 
 - **배터리 잔량:** 무선 마우스의 잔량이 내 장비 카드와 마우스 화면에 나오고 1분마다 갱신됩니다. 실물로 확인한 것은 Ninjutso Ten Air뿐입니다. 전압이나 5~10% 단위로만 알려 주는 모델은 공식 프로그램과 숫자가 조금 다를 수 있습니다. 읽는 방법이 확실하지 않으면 표시하지 않습니다. [모델 목록](docs/MICE.md#배터리--battery)
 - **Logitech:** 내장 프로필은 바꾸지 않고 임시로만 적용합니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다. G HUB는 필요 없으며, 켜져 있으면 값을 다시 바꿀 수 있습니다.
@@ -66,14 +73,14 @@
 - **SOCD:** 일부 게임은 SOCD나 비슷한 기능을 금지합니다. 게임 규정을 먼저 확인하세요.
 - **폴링레이트:** 키보드가 지원할 때만 키보드 화면 왼쪽 위에 나타납니다.
 
-## 개인 정보
+### 개인 정보
 
 - 광고, 분석, 로그 전송이 없습니다.
 - 처음 보는 VIA 키보드를 연결했을 때만 `usevia.app`에 접속해 제품 ID에 맞는 배열을 받습니다. VIA 목록에 없는 Keychron 키보드는 `launcher.keychron.com`에서 받습니다. 설정의 "키보드 정보 온라인 확인"에서 끌 수 있습니다.
 - "업데이트 확인" 버튼을 누를 때만 GitHub에 접속해 새 버전을 확인합니다.
 - 설정과 프로필은 `%LOCALAPPDATA%\Hayen`에만 저장됩니다. 지우려면 exe와 이 폴더를 삭제하세요.
 
-## 직접 빌드
+### 직접 빌드
 
 Windows에 기본으로 들어 있는 컴파일러를 쓰므로 따로 설치할 것이 없습니다.
 
@@ -83,10 +90,97 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test
 
 `-Test`는 가상 장치로 테스트합니다. 연결된 실제 기기는 목록만 읽고 명령은 보내지 않습니다. 기기 없이 화면만 보려면 exe를 `--demo`와 함께 실행하세요.
 
-## 문제 신고
+### 문제 신고
 
 [Issues](../../issues)에 기기 이름과 앱의 "설정 → 연결 진단 → 진단 정보 복사" 내용을 남겨 주세요.
 
-## 라이선스
+### 라이선스
 
 [MIT](LICENSE). 참고한 프로젝트는 [THIRD-PARTY.txt](THIRD-PARTY.txt)에 있습니다.
+
+---
+
+## English
+
+The app is available in Korean, English, Japanese, Simplified Chinese, Spanish, German, French and Portuguese.
+
+> **Unofficial.** Not affiliated with CIDOO, Ninjutso, Logitech, Attack Shark, ATK, VXE, Razer, LAMZU, SteelSeries, Pulsar, Wooting, Wallhack, Akko, AULA, MCHOSE, VIA or any other company. Product names only describe compatibility.
+>
+> **Beta.** This app changes settings stored in your devices. Back up anything important with the official software first.
+
+### Download
+
+Get `Hayen.exe` from [Releases](../../releases). It is built for Windows 10 and 11, and has been tested on Windows 11 only.
+
+To update, replace your `Hayen.exe` with the new one. If Settings shows "Check for Updates", it tells you when there is a new version. Settings and profiles are kept.
+
+The exe is not signed, so Windows may show "Windows protected your PC". You can read the source and [build it yourself](#build).
+
+### Devices
+
+| Device | Settings | Checked on real hardware |
+|---|---|---|
+| CIDOO QK61 V2 | Keys, lighting, keymap backup and restore | Reading (lighting too), key change, undo, backlight brightness |
+| CIDOO QK61 (first version) | Keys, lighting, keymap backup and restore | Not yet |
+| Ninjutso Ten Air | DPI, polling rate, lift-off, Motion Sync, HyperClick | Reading, battery, changing settings (confirmed by a user) |
+| Logitech G304 | DPI, polling rate | Reading, DPI |
+| Other Logitech HID++ 2.0 mice | DPI, polling rate, lift-off, depending on model | Not yet |
+| Keyboards in VIA's public list | Keys, lighting, keymap backup and restore | Not yet |
+| Keyboards with a maker's VIA JSON | Keys, lighting, keymap backup and restore | Not yet |
+| Magnetic keyboards using FGG HUB, such as MAD 60 V2 | Keys, actuation, rapid trigger, dead zone, SOCD, lighting, polling rate | Not yet (simulated only) |
+| Keychron HE, where the firmware allows it | Keys, actuation, rapid trigger, SOCD, lighting, polling rate | Not yet (simulated only) |
+| Some DrunkDeer A75, G75, G65 and G60 models | Actuation, rapid trigger, SOCD (last input wins) | Not yet (simulated only) |
+| Magnetic keyboards from Wallhack, Wooting, SteelSeries (Apex Pro), MCHOSE, AULA, Akko, MonsGeek, Attack Shark, ATK, Redragon and more: [full list](docs/KEYBOARDS.md) | Actuation, rapid trigger, SOCD, dead zones, lighting, polling rate, depending on model | Not yet (simulated only) |
+| Attack Shark X3 | DPI, polling rate, lift-off, sensor options | Not yet |
+| ATK and VXE mice, confirmed models: MAD R+, A9 Ultimate, A9 Ultra Max 2.0, A9 Plus 3.0, VXE R1 Pro, R1 NK, R1 SE+ HyperCore | DPI, polling rate (up to 8000 Hz, depending on the receiver), lift-off, Motion Sync, Ripple, Angle Snap | Not yet (simulated only) |
+| Other ATK and VXE mice with the older protocol: the A9, F1, X1, Z1, U2 and Y9 families, VXE R1, V3, X3 and more | Same, after you press "Allow Changes" | Not yet (simulated only) |
+| 64 ATK and VXE variants with the newer protocol | View current values only (change them on the official site) | Not yet (simulated only) |
+| 117 Razer mice, counted by connection id: Viper V2 Pro, V3 Pro, V3 HyperSpeed, DeathAdder V2, V3, V3 Pro, V4 Pro, Basilisk V3, Naga V2 Pro, Cobra Pro and more | DPI, polling rate (up to 8000 Hz where supported) | Not yet (simulated only) |
+| LAMZU Atlantis family, Scyrox V8, V6 and V8S, VGN Dragonfly F2 Master+ | DPI, polling rate, lift-off, Motion Sync, Ripple, Angle Snap | Not yet (simulated only) |
+| Mice from about 50 more brands, including SteelSeries, Pulsar, G-Wolves, Endgame Gear, Glorious, HyperX, Corsair, ASUS ROG and Keychron: [full list](docs/MICE.md) | DPI, polling rate and more, depending on model | DPI change and saving on Beast X and Fenrir only (reported by a user); the rest not yet |
+
+Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMMK 3 HE and DURGOD K100, are recognised and get a button to their official settings page.
+
+### Good to know
+
+- **Battery level:** wireless mice show it on their card and on the mouse page, refreshed every minute. Only the Ninjutso Ten Air has been checked on real hardware. Models that report a voltage or steps of 5 to 10 % may differ a little from the official software. Nothing is shown where the reading is not well understood. [Models](docs/MICE.md#배터리--battery)
+- **Logitech:** changes are temporary and never written to the onboard profiles. Reconnect the mouse to return to them. G HUB is not needed, and may change values back while it runs.
+- **Attack Shark X3:** this mouse cannot report its settings. The first Apply replaces all DPI stages, colours and sensor options and cannot be undone automatically. Do not use it on other models that share the receiver.
+- **ATK and VXE mice** are supported from the notes of the public project [atk-control](https://github.com/NasirA1991/atk-control). "Confirmed" means confirmed by that project's users; Hayen itself has not been checked on a real one. The model comes from the number the mouse reports, so a mouse with the same name but another sensor may show as experimental. For most models that ask for "Allow Changes" just the name and sensor are known, so compare the values shown first. Hayen never writes to view-only models; the button on the first screen opens ATK HUB for them. While saving, the mouse may switch to another profile and back. Close ATK HUB first.
+- **Razer mice:** quit Razer Synapse completely first. Viper Mini, Viper V4 Pro, Cobra and Basilisk V4 Pro work differently and are not supported yet.
+- **Brands added in 0.21** are based on published protocol notes. A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves Fenrir; the rest are simulated only. Back up your settings with the official software first, then close it.
+- **SteelSeries mice** cannot report their settings, so the app cannot tell whether a change took effect. On many models Apply reduces the stored DPI stages to one, which cannot be undone automatically.
+- **Corsair mice** return to their old DPI when switched off.
+- **Mice that ask you to "Allow Changes"** are models whose changes no public project has confirmed. Check that the name, DPI and polling rate on screen match first.
+- **New VIA keyboards** are view only until you confirm that the layout on screen matches yours.
+- **Magnetic keyboards** are supported from published protocol notes and have not been checked on real hardware. Back up your settings with the official software first. Most DrunkDeer models cannot report their settings, so the first Apply replaces the values of every key.
+- **Magnetic keyboards added in 0.22** have not been checked on real hardware with Hayen. Only models whose changes another public project confirmed can be changed right away; the rest ask you to "Allow Changes". If the app says a change is not confirmed to survive unplugging, please unplug the keyboard and check. Key remapping is not offered for them; use the official page button.
+- **Wallhack K-001A** is recognised only if it uses the K-001's USB number, and is then shown as K-001.
+- **AULA HERO:** the sources disagree about the distance unit, so the mm values shown may be wrong. Try small changes first.
+- **SOCD:** some games ban SOCD and similar features. Check the rules first.
+- **Polling rate** appears at the top left of the keyboard page only if the keyboard supports it.
+
+### Privacy
+
+- No ads, analytics or log uploads.
+- The app contacts `usevia.app` only when an unknown VIA keyboard is connected, to get the layout for its product ID. For Keychron keyboards missing from VIA's list it asks `launcher.keychron.com`. Turn this off in Settings under "Look Up Keyboards Online".
+- The app contacts GitHub for a new version only when you press "Check for Updates".
+- Settings and profiles stay in `%LOCALAPPDATA%\Hayen`. To remove the app, delete the exe and that folder.
+
+### Build
+
+Uses the compiler that ships with Windows; nothing to install.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test
+```
+
+`-Test` uses simulated devices. Real devices are only listed, never sent commands. Run the exe with `--demo` to look around without any device.
+
+### Problems
+
+Open an [issue](../../issues) with the device name and the text from Settings → Diagnostics → Copy Diagnostics.
+
+### License
+
+[MIT](LICENSE). Projects that documented the protocols are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).
