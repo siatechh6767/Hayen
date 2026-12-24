@@ -2,7 +2,7 @@
 using System;using System.Collections.Generic;using System.Linq;using Hayen;
 static class RongYuanHallTests{
  public static readonly Device[] Devices={new SimRongYuanKeys().Device,new SimRongYuanKeys(2844){Pid=0x502D}.Device,new SimRongYuanKeys(3779){Vid=0x38EE,Pid=1}.Device};
- static readonly string[] Reads={"80","83","84","85","87","89","8A","8F","E5","E6"},Sets={"03","07","65"};
+ static readonly string[] Reads={"80","83","84","85","87","89","8A","8F","E5","E6"},Sets={"03","07","65","0A"};
  static List<string> Writes(SimRongYuanKeys s){return s.Log.Where(x=>!Reads.Contains(x.Substring(0,2))).ToList();}
  static Dictionary<int,byte[]> Copy(SimRongYuanKeys s){return s.Tab.ToDictionary(x=>x.Key,x=>(byte[])x.Value.Clone());}
  /// Every table is as before, except at these places (table * 1000 + byte).
@@ -71,5 +71,55 @@ static class RongYuanHallTests{
   s=new SimRongYuanKeys(2704);c=make(s);s.Id=2844;s.Log.Clear();HallTests.Put(c,new[]{"W"},t=>{t.Act=1000;return t;});c.SetRate(8000).Wait();HallTests.Light(c,l=>{l.Bright=1;return l;});Ok("another keyboard on the same plug gets no writes",c.Bad&&Writes(s).Count==0);
   Func<Action<Device>,bool> owned=f=>{var d=new SimRongYuanKeys().Device;f(d);return RongYuanHalls.List.Any(h=>h.Owns(d));};
   Ok("mice, receivers and other interfaces are not touched",owned(d=>{})&&!owned(d=>d.Product=0x402D)&&!owned(d=>d.Product=0x5007)&&!owned(d=>d.Product=0x5038)&&!owned(d=>d.Feature=0)&&!owned(d=>d.Page=0xFF00)&&!owned(d=>d.Usage=1)&&!owned(d=>d.Vendor=0x3150));
+
+  // keys: which key does what
+  Func<SimRongYuanKeys,byte[][]> maps=x=>x.Maps.Select(m=>(byte[])m.Clone()).ToArray();
+  // Every entry of every profile and layer is as before, except one key of the base layer in use.
+  Func<byte[][],SimRongYuanKeys,int,bool> kept=(a,x,slot)=>{for(int t=0;t<16;t++)for(int i=0;i<512;i++)if(!(t==x.Profile*4&&i/4==slot)&&a[t][i]!=x.Maps[t][i])return false;return true;};
+  Func<Core,int,BoardKey> at0=(k,slot)=>k.Def.Keys.First(x=>x.Col==slot);Action<Core,int,int> put=(k,slot,to)=>{if(!k.Trusted)k.Trust().Wait();k.Pick(at0(k,slot));k.ReadKey().Wait();k.SetTarget(to);k.WriteKey().Wait();};
+  Func<Core,string> face=k=>string.Join(" ",k.Def.Keys.OrderBy(x=>x.Col).Select(x=>x.Col+":"+x.X+","+x.Y+","+x.W+x.Label));
+  s=new SimRongYuanKeys(2704){Profile=2}.Iso();c=make(s);string shape=face(c);
+  Ok("RongYuan keys: offered on the confirmed board, one layer, connecting only reads",c.Trusted&&c.Board.Remap&&c.Layers==1&&c.Def.Keys.Count==83&&Writes(s).Count==0&&c.LabelOf(at0(c,14))=="W"&&c.LabelOf(at0(c,65))=="Fn");
+  var had=maps(s);s.Log.Clear();put(c,14,14);w=Writes(s);
+  Ok("RongYuan keys: W to K, exact frame in the profile in use",!c.Bad&&c.Current==14&&w.Count==1&&w[0]=="0A-02-0E-00-04-01-00-E0-00-00-0E"&&s.Maps[8][58]==14&&kept(had,s,14)&&c.LabelOf(at0(c,14))=="K");
+  c.UndoKey().Wait();Ok("RongYuan keys: undo",!c.Bad&&s.Maps.Select((m,i)=>m.SequenceEqual(had[i])).All(x=>x));
+  put(c,14,0xE1);Ok("RongYuan keys: a modifier is an ordinary code",!c.Bad&&s.Map[58]==0xE1&&s.Map[57]==0&&kept(had,s,14));
+  put(c,4,20);Ok("RongYuan keys: Shift to Q",!c.Bad&&s.Map[18]==20);put(c,5,7);put(c,9,26); // now W=Shift, Shift=Q, Ctrl=D, A=W
+  c.Scan().Wait();Ok("RongYuan keys: the drawing stays after a remap, labels follow",face(c)==shape&&c.Board.Remap&&c.LabelOf(at0(c,9))=="W"&&c.LabelOf(at0(c,14))=="Shift");
+  var again=make(s);Ok("RongYuan keys: the same drawing on a new start",face(again)==shape&&again.Board.Remap);
+  was=Copy(s);HallTests.Put(c,new[]{"W"},t=>{t.Act=1000;return t;});Ok("RongYuan keys: switch settings still go to the real key",!c.Bad&&Only(was,s,28,29,1028,1029));
+  was=Copy(s);HallTests.Pair(c,"A","D",0);Ok("RongYuan keys: SOCD still joins the real keys",!c.Bad&&Only(was,s,7009,7021,9009,9021)&&s.Tab[9][9]==21);
+  s.Log.Clear();put(c,9,5);Ok("RongYuan keys: a key in a SOCD pair is refused before any write",c.Current==Codes.Other&&Writes(s).Count==0);
+  foreach(byte job in new byte[]{2,3,4,5,0x82}){s.Tab[7][15]=job;s.Log.Clear();put(c,15,5);bool no=false;try{c.Board.Keys.Set(new SimBus{Keyboard=false,Mouse=false,Fake=s},s.Device,0,15,5);}catch{no=true;}Ok("RongYuan keys: key with job "+job+" refused",no&&c.Current==Codes.Other&&Writes(s).Count==0);}
+  s.Tab[7][15]=0x80;put(c,15,5);Ok("RongYuan keys: rapid trigger is no obstacle",!c.Bad&&s.Map[62]==5&&s.Tab[7][15]==0x80);
+  s.Log.Clear();put(c,65,5);Ok("RongYuan keys: Fn is refused",c.Current==Codes.Fn&&Writes(s).Count==0);
+  foreach(var x in new[]{new byte[]{9,1,3,0},new byte[]{0,0xE0,6,0},new byte[]{3,0,0xE9,0},new byte[]{0,0,2,0},new byte[]{255,255,255,255},new byte[]{0,0,0,0}}){x.CopyTo(s.Map,20*4);s.Log.Clear();put(c,20,5);Ok("RongYuan keys: entry "+BitConverter.ToString(x)+" is left alone",!Codes.Basic(c.Current)&&Writes(s).Count==0&&s.Map.Skip(80).Take(4).SequenceEqual(x));}
+  Ok("RongYuan keys: emptied key keeps its place",face(make(s))==shape);
+
+  // save and restore
+  s=new SimRongYuanKeys(2704).Iso();c=make(s);had=maps(s);c.SaveKeyboard().Wait();put(c,14,5);put(c,59,6);put(c,0,57);s.Log.Clear();c.RestoreKeyboard().Wait();
+  Ok("RongYuan keys: a saved layout comes back with three writes",!c.Bad&&Writes(s).Count==3&&s.Maps.Select((m,i)=>m.SequenceEqual(had[i])).All(x=>x));
+
+  // failures
+  s.KeyWrites=0;s.KeyRefuseAt=0;put(c,14,5);Ok("RongYuan keys: refused write reported, old value kept",c.Bad&&s.Map.SequenceEqual(had[0]));s.KeyRefuseAt=-1;
+  s.KeyWrites=0;s.KeyIgnoreAt=0;put(c,14,5);Ok("RongYuan keys: lost write noticed",c.Bad&&s.Map.SequenceEqual(had[0]));s.KeyIgnoreAt=-1;
+  s.KeyWrites=0;s.KeySpoilAt=0;put(c,14,5);Ok("RongYuan keys: wrong value noticed and undone",c.Bad&&s.KeyWrites==2&&s.Map.SequenceEqual(had[0]));s.KeySpoilAt=-1;
+  s.Front=true;put(c,14,5);Ok("RongYuan keys: the code may come back in the first place",!c.Bad&&s.Map[57]==5&&s.Map[58]==0);put(c,14,6);Ok("RongYuan keys: and such a key can be changed again",!c.Bad&&s.Map[57]==6);
+  s.KeyWrites=0;s.KeySpoilAt=0;s.Front=false;put(c,14,7);Ok("RongYuan keys: old bytes come back exactly",c.Bad&&s.Map[57]==6&&s.Map[58]==0);s.KeySpoilAt=-1;
+  c.Pick(at0(c,14));c.ReadKey().Wait();s.Id=2872;s.Log.Clear();c.SetTarget(9);c.WriteKey().Wait();Ok("RongYuan keys: another keyboard on the same plug gets no key",c.Bad&&Writes(s).Count==0);
+
+  // where it is offered
+  s=new SimRongYuanKeys();c=make(s);Ok("M1 V5 TMR: keys offered, but only after the owner agrees",c.Board.Remap&&!c.Trusted&&c.Def.Keys.Count==82);
+  c.Pick(at0(c,14));c.ReadKey().Wait();c.SetTarget(5);s.Log.Clear();c.WriteKey().Wait();Ok("M1 V5 TMR: nothing is sent before",Writes(s).Count==0);
+  put(c,14,5);w=Writes(s);Ok("M1 V5 TMR: frame of the maker's page",!c.Bad&&w.Count==1&&w[0]=="0A-00-0E-00-00-01-00-E6-00-00-05");
+  s=new SimRongYuanKeys(2949){Version=0x408,Lag=1};s.Fill(200);c=make(s);had=maps(s);put(c,14,5);Ok("late answers: the right key is changed",!c.Bad&&s.Map[58]==5&&kept(had,s,14));
+  s=new SimRongYuanKeys(2949);new byte[]{0,0,80,0}.CopyTo(s.Map,90*4);c=make(s);Ok("a knob that types a key is not drawn over it",c.Board.Remap&&c.Def.Keys.Count==82);
+  s=new SimRongYuanKeys(2704){Version=0x50A}.Iso();c=make(s);Ok("confirmed board, untried firmware: no keys, the rest works",c.Trusted&&!c.Board.Remap&&c.Mag!=null&&c.Def.Keys.Count==83);
+  s=new SimRongYuanKeys(2704);c=make(s);Ok("keys where the model has none: drawn as reported, not offered",!c.Board.Remap&&c.Mag!=null&&c.Def.Keys.Count==82);
+  foreach(int id in new[]{2844,2902,2648}){s=new SimRongYuanKeys(id){Pid=0x502D};c=make(s);Ok("model "+id+": real places unknown, keys not offered",c.Mag!=null&&!c.Board.View&&!c.Board.Remap&&Writes(s).Count==0);}
+  s=new SimRongYuanKeys(1466){Pid=0x502D,Version=0x300,Precision=-2};foreach(int t in new[]{0,1,2,3,6})s.Tab[t]=Enumerable.Repeat((byte)(t==6?37:t<2?19:4),128).ToArray();c=make(s);Ok("older generation: keys not offered",c.Board.View&&!c.Board.Remap);
+  s=new SimRongYuanKeys(2704).Iso();var bus=new SimBus{Keyboard=false,Mouse=false,Fake=s};var df=RongYuanKeys.Layout(bus,s.Device);var bd=RongYuanKeys.Board(bus,s.Device,df);s.Blind=true;bool blind=false;try{bd.Keys.Read(bus,s.Device,0,128);}catch{blind=true;}
+  Ok("key table unreadable: an error, and switches still read",blind&&bd.Mag.Read(bus,s.Device).Tunes.Length==83);
+
   Ok("reset, calibration and firmware commands never sent",all.SelectMany(x=>x.Log).All(x=>Reads.Contains(x.Substring(0,2))||Sets.Contains(x.Substring(0,2))));
  }}

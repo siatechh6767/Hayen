@@ -20,11 +20,11 @@ namespace Hayen
     /// <summary>
     /// 64-byte frames: 5C, length, command, check, data. Everything about a key is a numbered 16-bit field, and the key's address is what it types from the factory, so a key's number here is that code.
     /// The two makers use the fields differently. Wallhack: the newest change is kept by itself, and keys that share a value belong to a numbered group (fields FE and FF) which its own page relies on.
-    /// AULA: no groups, but dead zones, and a save order at the end. Keymap, calibration, reset, profile and firmware commands are not implemented on purpose.
+    /// AULA: no groups, but dead zones, and a save order at the end. Calibration, reset, profile and firmware commands are not implemented on purpose.
     /// </summary>
     public class SparkLinkKeys : Magnet
     {
-        const int Base = 0, Act = 4, Mode = 8, Down = 0x14, Up = 0x15, Top = 0x16, Bottom = 0x17, RapidSet = 0xFE, ActSet = 0xFF, Socd = 8, Unset = 0xFFFF; // fields of a key; Socd is the job number in the mode field
+        const int Base = 0, Above = 1, Act = 4, Mode = 8, Down = 0x14, Up = 0x15, Top = 0x16, Bottom = 0x17, RapidSet = 0xFE, ActSet = 0xFF, Socd = 8, Unset = 0xFFFF; // fields of a key; Base and Above are what it types alone and with Fn; Socd is the job number in the mode field
         static readonly int[] Hz = { 8000, 4000, 2000, 1000, 500, 250, 125 };
         bool aula; int[] fields, ids; List<Pair> told = new List<Pair>(); // told: which way round pairs were last written, because the keyboard may report them the other way round
 
@@ -41,9 +41,11 @@ namespace Hayen
                 int n = q.Length; if (cmd == 1) return q.SequenceEqual(Hello); if (cmd == 0x2B) return n == 3 && q[0] == 0; if (cmd == 0x29) return Aula && n == 15 && q.All(b => b == 0);
                 if (cmd == 0) return Aula && n > 2 && q[n - 1] == 0xFF && q[n - 2] == 0xFF && (n == 3 && (q[0] == 1 || q[0] == 2 || q[0] == 0x25 || q[0] == 0x26) || n == 4 && q[0] == 0x50 && q[1] <= 7); // the other orders include reset, calibration and profiles
                 if (cmd == 0x2C) return q[0] < 2 && n == (Aula ? 11 : 10); if (cmd == 0x18) return Aula && (q[0] == 0 && n == 44 || q[0] == 1 && n == 45); if (cmd != 0x23 || n % 4 != 1 || n < 5 || n > 57 || q[0] > 1) return false;
-                for (int i = 1; q[0] == 1 && i < n; i += 4) { int f = q[i + 1]; bool pad = Aula && q[i] == 0 && f == 0 && q[i + 2] == 0 && q[i + 3] == 0; if (!pad && (q[i] == 0 || !(f == Act || f == Mode || f == Down || f == Up || (Aula ? f == Top || f == Bottom : f == RapidSet || f == ActSet)))) return false; }
+                for (int i = 1; q[0] == 1 && i < n; i += 4) { int f = q[i + 1]; bool pad = Aula && q[i] == 0 && f == 0 && q[i + 2] == 0 && q[i + 3] == 0; if (!pad && (q[i] == 0 || !(Remaps(q, i) || f == Act || f == Mode || f == Down || f == Up || (Aula ? f == Top || f == Bottom : f == RapidSet || f == ActSet)))) return false; }
                 return true;
             }
+            /// <summary>Assignments: only plain keys, never on the Fn key, and not at all on the WIN 60, where the app does not ask its owner first and nobody has reported trying it.</summary>
+            bool Remaps(byte[] q, int i) { return d.Product != 0x1902 && (q[i + 1] == Base || q[i + 1] == Above) && q[i] != FnKey && q[i + 3] == 0 && Plain(q[i + 2]); }
             static byte Check(byte[] f, int at) { int n = f[at + 1]; return (byte)(0x35 + 0x5C + n + f[at + 2] + (n > 0 ? f[at + 3 + n] : 0)); }
             /// <summary>Sends one frame and returns the data of the answer that belongs to it.</summary>
             public byte[] Ask(int cmd, Func<byte[], bool> mine, byte[] q, int ms = 1000)
@@ -102,7 +104,7 @@ namespace Hayen
         {
             using (var k = new Link(bus, d))
             {
-                var w = Meet(k, d); var f = Definition.Standard(w.Name, d, 256, Matrix(k).ToDictionary(u => u, u => u == 1 ? Codes.Fn : u)); f.Safe = w.Safe;
+                var w = Meet(k, d); var f = Definition.Standard(w.Name, d, 256, Matrix(k).ToDictionary(u => u, u => u == FnKey ? Codes.Fn : u)); f.Safe = w.Safe;
                 if (!k.Aula) foreach (var x in f.Keys) x.Label = x.Col == 0xFA ? "AP" : x.Col == 0xFB ? "RT" : x.Col == 0xFC ? "Light" : x.Col == 0xD6 ? "Play" : x.Label; return f; // its own keys around the knob
             }
         }
@@ -118,11 +120,40 @@ namespace Hayen
                     m.Step = m.RtStep = step; m.MinAct = Math.Max(100, least); m.MaxAct = m.MaxRt = most / step * step; m.MinRt = Math.Max(1, least); m.HasTop = m.HasBottom = true; m.MaxDead = 1000; m.fields = new[] { Mode, Act, Down, Up, Top, Bottom }; m.Modes = new[] { Last, First, Second, Neutral }; m.Raw = new[] { 0, 1, 2, 3 };
                     if (!w.Known) m.MaxPairs = 0;
                 }
+                if (w.Known && !w.Safe) b.Keys = new SparkLinkMap { Layers = 2, ids = m.ids }; // see Remaps
                 b.State = m.Look(k).State; if (!k.Aula || !w.Known) return b;
                 try { var r = k.Order(0x50, 7); if (r[0] == 0 && r[2] < Hz.Length) { b.Rates = Hz.Reverse().ToArray(); b.Rate = Hz[r[2]]; b.SetRate = SetHz; } } catch { }
                 try { var z = new Glow(); var l = Glow.From(Glow.Get(k)); b.Zones.Add(z); b.Lights.Add(l); } catch { }
                 return b;
             }
+        }
+
+        // ---- keys ----
+        const int FnKey = 1; // its address on both makers' keyboards
+        /// <summary>Keyboard page usages. Higher numbers are the makers' own, like the keys around the knob of the K-001.</summary>
+        static bool Plain(int c) { return c >= 4 && c <= 0xA4 || c >= 224 && c <= 231; }
+        /// <summary>The assignment is a 16-bit field of its own for each layer, addressed by the factory code, which a change does not touch. A key with an advanced job is left alone on both layers.</summary>
+        public class SparkLinkMap : KeyMap
+        {
+            public int[] ids;
+            static int Code(int key, int v, int mode) { return key == FnKey || v == 0xF001 ? Codes.Fn : Job(mode) != 0 ? Codes.Other : v < 2 || Plain(v) ? v : Codes.Other; }
+            public override int[] Read(IBus bus, Device d, int layer, int cols)
+            {
+                var m = new int[Math.Max(cols, 256)]; using (var k = new Link(bus, d)) { var v = k.Get(ids.SelectMany(u => new[] { u << 8 | layer, u << 8 | Mode })); foreach (int u in ids) m[u] = Code(u, v[u << 8 | layer], v[u << 8 | Mode]); } return m;
+            }
+            public override int Get(IBus bus, Device d, int layer, int slot)
+            {
+                if (Array.IndexOf(ids, slot) < 0) throw new Exception("Invalid key"); using (var k = new Link(bus, d)) { var v = k.Get(new[] { slot << 8 | layer, slot << 8 | Mode }); return Code(slot, v[slot << 8 | layer], v[slot << 8 | Mode]); }
+            }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (slot == FnKey) throw new Exception("키보드가 잠근 키입니다."); if (!Plain(code) || Array.IndexOf(ids, slot) < 0) throw new Exception("이 키보드에는 지정할 수 없는 키입니다.");
+                int at = slot << 8 | layer; var all = new[] { Base, Above, Act, Mode, Down, Up }.Select(f => slot << 8 | f).ToArray(); Dictionary<int, int> old;
+                using (var k = new Link(bus, d)) { if (!Meet(k, d).Known) throw Hall.Odd(); old = k.Get(all); } if (Job(old[slot << 8 | Mode]) != 0 || !Plain(old[at])) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); if (old[at] == code) return;
+                try { using (var k = new Link(bus, d)) { Send(k, at, code); var now = k.Get(all); if (all.Any(x => now[x] != (x == at ? code : old[x]))) throw new Exception("설정 적용 확인 실패"); } }
+                catch { try { Settle.For(300); using (var k = new Link(bus, d)) { Meet(k, d); Send(k, at, old[at]); } } catch { } throw; }
+            }
+            static void Send(Link k, int at, int code) { k.Put(new List<KeyValuePair<int, int>> { new KeyValuePair<int, int>(at, code) }, 1); k.Save(); }
         }
 
         // ---- polling rate ----
@@ -267,7 +298,7 @@ namespace Hayen
     /// </summary>
     public class SparkLinkEpoKeys : Magnet
     {
-        const int Slots = 128, Act = 0, Rel = 1, Down = 2, Up = 3, Bottom = 6, Mode = 7, Mate = 9, Top = 251, Socd = 7;
+        const int Slots = 128, FnSlot = 71, Act = 0, Rel = 1, Down = 2, Up = 3, Bottom = 6, Mode = 7, Mate = 9, Top = 251, Socd = 7;
         static readonly int[] Hz = { 8000, 4000, 2000, 1000, 500, 250, 125 }, Tables = { Act, Rel, Down, Up, Bottom, Mode, Mate, Top };
         const string Map = "0:41 6:58 12:59 18:60 24:61 30:62 36:63 42:64 48:65 54:66 60:67 66:68 72:69 78:76 84:70 90:72 1:53 7:30 13:31 19:32 25:33 31:34 37:35 43:36 49:37 55:38 61:39 67:45 73:46 87:137 79:42 85:74 91:75 "
             + "2:43 8:20 14:26 20:8 26:21 32:23 38:28 44:24 50:12 56:18 62:19 68:47 74:48 80:40 86:77 92:78 3:57 9:4 15:22 21:7 27:9 33:10 39:11 45:13 51:14 57:15 63:51 69:52 81:50 4:225 16:29 22:27 28:6 34:25 40:5 46:17 52:16 58:54 64:55 70:56 76:135 82:229 88:82 "
@@ -279,7 +310,8 @@ namespace Hayen
             readonly IPipe p; readonly Device d; public Link(IBus bus, Device dev) { d = dev; p = bus.Open(dev, true); } public void Dispose() { p.Dispose(); }
             static bool Allowed(byte[] q)
             {
-                if (q[0] == 0x8F || q[0] == 0xE6 || q[0] == 0x83 || q[0] == 0x87) return q.Length == 1; if (q[0] == 0xE5) return q.Length == 4 && Tables.Contains(q[1]) && q[2] == 1 && q[3] < Pages(q[1]);
+                if (q[0] == 0x8F || q[0] == 0xE6 || q[0] == 0x83 || q[0] == 0x84 || q[0] == 0x87) return q.Length == 1; if (q[0] == 0xE5) return q.Length == 4 && Tables.Contains(q[1]) && q[2] == 1 && q[3] < Pages(q[1]);
+                if (q[0] == 0x8A) return q.Length == 5 && q[1] < 4 && q[2] == 0xFF && q[3] < 8 && q[4] == 0; if (q[0] == 0x0A) return q.Length == 12 && q[1] < 4 && q[2] < Slots && q[2] != FnSlot && q[5] == 1 && Plain(q[10]) && q.Where((b, i) => i == 3 || i == 4 || i > 5 && i != 10).All(b => b == 0); // assignments: one plain key, first level, saved
                 if (q[0] == 3) return q.Length == 3 && q[1] == 0 && q[2] < 7; if (q[0] == 7) return q.Length == 8; return q[0] == 0x65 && q.Length == 10 && Tables.Contains(q[1]) && q[2] == 0 && q[3] < Slots && q[4] < 2;
             }
             public void Send(params byte[] q)
@@ -296,6 +328,13 @@ namespace Hayen
                 var all = new List<byte>(); for (int n = 0; n < Pages(table); n++) { byte[] r = null; for (int i = 0; i < 4 && r == null; i++) { Send(0xE5, (byte)table, 1, (byte)n); r = Take(); if (r[0] == 0xE5 && r[1] == table && r[2] == 1 && r[3] == n && r.Skip(4).Take(3).All(b => b == 0) && r[7] == (byte)(255 - (0xE5 + table + 1 + n & 255)) && r.Skip(8).All(b => b == 0)) { r = null; Settle.For(60); } } if (r == null) throw new Exception("키보드 응답 없음"); all.AddRange(r); }
                 return Pages(table) == 2 ? all.Select(b => (int)b).ToArray() : Enumerable.Range(0, Slots).Select(i => all[i * 2] | all[i * 2 + 1] << 8).ToArray();
             }
+            public int Profile() { int p = Ask(0x84)[1]; if (p > 3) throw Hall.Odd(); return p; }
+            /// <summary>Sixteen assignments of four bytes.</summary>
+            public byte[] Page(int profile, int n)
+            {
+                for (int i = 0; i < 4; i++) { Send(0x8A, (byte)profile, 0xFF, (byte)n, 0); var r = Take(); if (!(r[0] == 0x8A && r[1] == profile && r[2] == 0xFF && r[3] == n && r[7] == (byte)(255 - (0x8A + profile + 0xFF + n & 255)) && r.Skip(8).All(b => b == 0))) return r; Settle.For(60); } throw new Exception("키보드 응답 없음");
+            }
+            public void PutKey(int profile, int slot, int code) { Send(0x0A, (byte)profile, (byte)slot, 0, 0, 1, 0, 0, 0, 0, (byte)code, 0); Settle.For(300); } // time to store it
             public void Put(int table, int slot, int v, bool save) { Send(0x65, (byte)table, 0, (byte)slot, (byte)(save ? 1 : 0), 0, 0, 0, (byte)v, (byte)(v >> 8)); }
         }
         /// <summary>Another keyboard on this USB number: three Akko and MonsGeek models have it too.</summary>
@@ -311,7 +350,7 @@ namespace Hayen
             using (var k = new Link(bus, d))
             {
                 Meet(k); var m = new SparkLinkEpoKeys { ids = f.Keys.Select(Magnet.Id).ToArray(), Step = 10, RtStep = 10, MinAct = 100, MaxAct = 3300, MinRt = 10, MaxRt = 2000, MaxDead = 1000, HasRelease = true, HasTop = true, HasBottom = true, Modes = new[] { Last }, Raw = new[] { 0 } };
-                var b = new Board { Mag = m, State = m.From(Load(k)) }; try { int c = k.Ask(0x83)[2]; if (c < Hz.Length) { b.Rates = Hz.Reverse().ToArray(); b.Rate = Hz[c]; b.SetRate = SetHz; } } catch { }
+                var b = new Board { Mag = m, State = m.From(Load(k)), Keys = new SparkLinkEpoMap() }; try { int c = k.Ask(0x83)[2]; if (c < Hz.Length) { b.Rates = Hz.Reverse().ToArray(); b.Rate = Hz[c]; b.SetRate = SetHz; } } catch { }
                 try { var l = Glow.From(k.Ask(0x87)); b.Zones.Add(new Glow()); b.Lights.Add(l); } catch { } return b;
             }
         }
@@ -319,6 +358,29 @@ namespace Hayen
         {
             int to = Array.IndexOf(Hz, hz); if (to < 0) throw new Exception("폴링레이트 미확인"); using (var k = new Link(bus, d)) { Meet(k); int c = k.Ask(0x83)[2]; if (c == to) return; if (c >= Hz.Length) throw new Exception("폴링레이트 미확인"); k.Send(3, 0, (byte)to); }
             for (int i = 0; i < 32; i++) { Settle.For(250); int now; try { using (var k = new Link(bus, d)) { Meet(k); now = k.Ask(0x83)[2]; } } catch { continue; } if (now == to) return; if (i > 7) break; } throw new Exception("설정 적용 확인 실패"); // it may reconnect
+        }
+
+        // ---- keys ----
+        static bool Plain(int c) { return c >= 4 && c <= 0xA4 || c >= 224 && c <= 231; }
+        /// <summary>
+        /// The base layer of the active profile. A plain key is 0, 0, code, 0; anything else in those bytes is a key with modifiers, a macro, media and so on.
+        /// The Fn layers are left out: they are shared by all profiles, kept apart for Windows and Mac, and which of the three is in use is a setting of its own.
+        /// </summary>
+        public class SparkLinkEpoMap : KeyMap
+        {
+            static int Code(byte[] r, int slot, int[] mode) { int i = slot % 16 * 4, c = r[i + 2]; return slot == FnSlot ? Codes.Fn : (mode[slot] & 127) != 0 || r[i] != 0 || r[i + 1] != 0 || r[i + 3] != 0 || c != 0 && !Plain(c) ? Codes.Other : c; }
+            public override int[] Read(IBus bus, Device d, int layer, int cols)
+            {
+                var m = new int[Math.Max(cols, Slots)]; using (var k = new Link(bus, d)) { int p = k.Profile(); var mode = k.Table(Mode); for (int n = 0; n < 8; n++) { var r = k.Page(p, n); for (int i = 0; i < 16; i++) m[n * 16 + i] = Code(r, n * 16 + i, mode); } } return m;
+            }
+            public override int Get(IBus bus, Device d, int layer, int slot) { if (slot >= Slots) throw new Exception("Invalid key"); using (var k = new Link(bus, d)) return Code(k.Page(k.Profile(), slot / 16), slot, k.Table(Mode)); }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (slot == FnSlot) throw new Exception("키보드가 잠근 키입니다."); if (!Plain(code)) throw new Exception("이 키보드에는 지정할 수 없는 키입니다."); int p, was, at = slot % 16 * 4 + 2; byte[] old;
+                using (var k = new Link(bus, d)) { Meet(k); p = k.Profile(); old = k.Page(p, slot / 16); was = Code(old, slot, k.Table(Mode)); } if (!Plain(was)) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); if (was == code) return; var want = (byte[])old.Clone(); want[at] = (byte)code;
+                try { using (var k = new Link(bus, d)) { k.PutKey(p, slot, code); if (k.Profile() != p || !k.Page(p, slot / 16).SequenceEqual(want)) throw new Exception("설정 적용 확인 실패"); } }
+                catch { try { Settle.For(300); using (var k = new Link(bus, d)) { Meet(k); k.PutKey(p, slot, was); } } catch { } throw; }
+            }
         }
 
         static Dictionary<int, int[]> Load(Link k) { return Tables.ToDictionary(t => t, t => k.Table(t)); }
@@ -381,6 +443,7 @@ namespace Hayen
             Matrix = new[] { new int[0], new[] { 41, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 42, 0xD6 }, new[] { 43, 20, 26, 8, 21, 23, 28, 24, 12, 18, 19, 47, 48, 49, 0xFA }, new[] { 57, 4, 22, 7, 9, 10, 11, 13, 14, 15, 51, 52, 0, 40, 0xFB }, new[] { 225, 0, 29, 27, 6, 25, 5, 17, 16, 54, 55, 56, 229, 82, 0xFC }, new[] { 224, 227, 226, 0, 44, 0, 230, 1, 228, 80, 81, 79 } };
             if (Aula) for (int i = 1; i < 5; i++) Matrix[i][14] = new[] { 0, 73, 76, 75, 78 }[i];
             foreach (int k in Matrix.SelectMany(r => r).Where(k => k != 0)) foreach (var x in Aula ? new[] { new[] { 0, k }, new[] { 1, 1 }, new[] { 8, 0x20 }, new[] { 4, 1100 }, new[] { 0x14, 550 }, new[] { 0x15, 550 }, new[] { 0x16, 0 }, new[] { 0x17, 0xFFFF } } : new[] { new[] { 0, k }, new[] { 1, 1 }, new[] { 8, 0x10 }, new[] { 4, 1200 }, new[] { 0x14, 300 }, new[] { 0x15, 300 }, new[] { 0x16, 0x77 }, new[] { 0x17, 0x78 }, new[] { 0xFE, 0 }, new[] { 0xFF, 0 } }) F[k << 8 | x[0]] = x[1];
+            for (int i = 0; i < 10; i++) F[30 + i << 8 | 1] = 58 + i; F[41 << 8 | 1] = 53; if (Aula) F[1 << 8] = 0xF001; // with Fn: the digits are F1 to F10 and Esc is the grave accent
             Shared[3] = 0xD0; Shared[4] = 7; Lamp = Hex("00000000000000FFFF00FF00FF007F7FFFFF0000FF7F007FFF7F7F00FF7F7F7FFF00000000C1040101020000FF"); Commit();
         }
         public static byte[] Hex(string s) { return Enumerable.Range(0, s.Length / 2).Select(i => Convert.ToByte(s.Substring(i * 2, 2), 16)).ToArray(); }
@@ -394,7 +457,7 @@ namespace Hayen
             if (cmd == 0x23 && q.Length % 4 == 1 && q[0] < 2)
             {
                 bool w = q[0] == 1; var r = (byte[])q.Clone(); r[0] = 0; if (w && !Aula && q.Length > 5 && q.Where((b, i) => i % 4 == 2).Any(b => b >= 0xFE)) Bad.Add("group records share a frame");
-                for (int i = 1; i < q.Length; i += 4) { if (q[i] == 0xFF || w && q[i] == 0) continue; int at = q[i] << 8 | q[i + 1]; if (!F.ContainsKey(at)) { Bad.Add("unknown field " + at.ToString("X")); return null; } if (w && q[i] != Deaf) F[at] = q[i + 2] | q[i + 3] << 8; r[i + 2] = (byte)F[at]; r[i + 3] = (byte)(F[at] >> 8); } return r;
+                for (int i = 1; i < q.Length; i += 4) { if (q[i] == 0xFF || w && q[i] == 0) continue; int at = q[i] << 8 | q[i + 1]; if (!F.ContainsKey(at)) { Bad.Add("unknown field " + at.ToString("X")); return null; } if (w && q[i] == 1 && q[i + 1] < 4) Bad.Add("the Fn key was assigned"); if (w && q[i] != Deaf) F[at] = q[i + 2] | q[i + 3] << 8; r[i + 2] = (byte)F[at]; r[i + 3] = (byte)(F[at] >> 8); } return r;
             }
             if (cmd == 0x2C && q.Length == (Aula ? 11 : 10))
             {
@@ -424,8 +487,14 @@ namespace Hayen
     /// <summary>The Epomaker G84 HE: feature reports, tables of raw data.</summary>
     public class SimSparkLinkEpoKeys : IFake
     {
-        public Dictionary<int, byte[]> T = new Dictionary<int, byte[]>(), Flash = new Dictionary<int, byte[]>(); public byte[] Lamp = { 1, 2, 4, 0x27, 0x11, 0x22, 0x33 }; public int Id = 3703, Rate = 3, Away, Busy, Deaf = -1, FailAt = -1, Writes, Saves; public bool StuckLight; public List<string> Log = new List<string>(), Bad = new List<string>();
-        public SimSparkLinkEpoKeys() { foreach (int t in new[] { 0, 1, 2, 3, 6 }) { T[t] = new byte[256]; for (int i = 0; i < 128; i++) T[t][i * 2] = (byte)(t < 2 ? 150 : t < 4 ? 30 : 5); } foreach (int t in new[] { 7, 9, 251 }) T[t] = new byte[128]; Commit(); }
+        public Dictionary<int, byte[]> T = new Dictionary<int, byte[]>(), Flash = new Dictionary<int, byte[]>(); public byte[] Lamp = { 1, 2, 4, 0x27, 0x11, 0x22, 0x33 }; public int Id = 3703, Rate = 3, Away, Busy, Deaf = -1, FailAt = -1, Writes, Saves; public bool StuckLight; public int Profile = 1; public byte[][] Keys = new byte[4][]; public List<string> Log = new List<string>(), Bad = new List<string>();
+        public SimSparkLinkEpoKeys() { foreach (int t in new[] { 0, 1, 2, 3, 6 }) { T[t] = new byte[256]; for (int i = 0; i < 128; i++) T[t][i * 2] = (byte)(t < 2 ? 150 : t < 4 ? 30 : 5); } foreach (int t in new[] { 7, 9, 251 }) T[t] = new byte[128]; for (int p = 0; p < 4; p++) Keys[p] = Factory(); Commit(); }
+        /// <summary>What the keys type, row by row; the memory runs down the columns, six places each.</summary>
+        static byte[] Factory()
+        {
+            var rows = new[] { new[] { 41, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 76, 70, 72 }, new[] { 53, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 42, 74, 75 }, new[] { 43, 20, 26, 8, 21, 23, 28, 24, 12, 18, 19, 47, 48, 40, 77, 78 }, new[] { 57, 4, 22, 7, 9, 10, 11, 13, 14, 15, 51, 52, 0, 50, 137, 0 }, new[] { 225, 0, 29, 27, 6, 25, 5, 17, 16, 54, 55, 56, 135, 229, 82, 0 }, new[] { 224, 227, 226, 139, 0, 0, 44, 0, 0, 138, 136, 0, 228, 80, 81, 79 } };
+            var m = new byte[512]; for (int y = 0; y < 6; y++) for (int x = 0; x < 16; x++) m[(x * 6 + y) * 4 + 2] = (byte)rows[y][x]; m[71 * 4] = 0x0A; m[71 * 4 + 1] = 1; return m;
+        }
         void Commit() { foreach (var x in T) Flash[x.Key] = (byte[])x.Value.Clone(); }
         public Device Device { get { return new Device { Path = "sim-epomaker", Name = "Epomaker G84 HE", Vendor = 0x39AB, Product = 0x9016, Page = 0xFFFF, Usage = 2, Feature = 65 }; } }
         public IPipe Open() { if (Away > 0) { Away--; throw new Exception("gone"); } return new P { s = this }; }
@@ -438,6 +507,8 @@ namespace Hayen
                 if (s.Away > 0 || b.Length != 65 || b[0] != 0) return false; var q = b.Skip(1).ToArray(); s.Log.Add(BitConverter.ToString(q, 0, 12).Replace("-", "")); int at = q[0] == 7 ? 8 : 7; if (q[at] != (byte)(255 - (q.Take(at).Sum(x => x) & 255))) { s.Bad.Add("check"); return false; } last = q; if (s.Busy > 0) { s.Busy--; return true; }
                 var r = new byte[64]; r[0] = q[0];
                 if (q[0] == 0x8F) { BitConverter.GetBytes(s.Id).CopyTo(r, 1); r[7] = 4; r[8] = 4; } else if (q[0] == 0xE6) { r[1] = 0xAA; } else if (q[0] == 0x83) r[2] = (byte)s.Rate; else if (q[0] == 0x87) s.Lamp.CopyTo(r, 1);
+                else if (q[0] == 0x84) r[1] = (byte)s.Profile; else if (q[0] == 0x8A && q[1] < 4 && q[2] == 0xFF && q[3] < 8 && q[4] == 0) Array.Copy(s.Keys[q[1]], q[3] * 64, r, 0, 64);
+                else if (q[0] == 0x0A && q[1] < 4 && q[2] < 128 && q[2] != 71 && q[3] == 0 && q[4] == 0 && q[5] == 1 && q[6] == 0) { s.Writes++; if (s.Writes == s.FailAt) return false; if (q[2] != s.Deaf) Array.Copy(q, 8, s.Keys[q[1]], q[2] * 4, 4); s.Saves++; return true; }
                 else if (q[0] == 0xE5 && q[2] == 1 && s.T.ContainsKey(q[1]) && q[3] * 64 < s.T[q[1]].Length) Array.Copy(s.T[q[1]], q[3] * 64, r, 0, 64);
                 else if (q[0] == 3 && q[2] < 7) { s.Writes++; s.Rate = q[2]; s.Away = 2; return true; } else if (q[0] == 7) { s.Writes++; if (!s.StuckLight) Array.Copy(q, 1, s.Lamp, 0, 7); return true; }
                 else if (q[0] == 0x65 && q[2] == 0 && s.T.ContainsKey(q[1])) { s.Writes++; if (s.Writes == s.FailAt) return false; if (q[3] != s.Deaf) { var t = s.T[q[1]]; if (t.Length == 256) { t[q[3] * 2] = q[8]; t[q[3] * 2 + 1] = q[9]; } else t[q[3]] = q[8]; } if (q[4] == 1) { s.Saves++; s.Commit(); } return true; }

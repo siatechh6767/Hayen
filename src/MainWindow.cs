@@ -160,7 +160,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.24.2", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.25", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);

@@ -35,7 +35,7 @@ namespace Hayen
 
         void BuildKeyboard()
         {
-            var bd = core.Board; boardKind = bd.Kind; tabs = new[] { bd.Remap ? "keys" : null, bd.Remap || bd.Zones.Count > 0 ? "light" : null, bd.Mag != null ? "rapid" : null, bd.Mag != null && bd.Mag.MaxPairs > 0 ? "socd" : null }.Where(t => t != null).ToArray(); if (!tabs.Contains(tab)) tab = tabs.Contains("rapid") && !bd.Remap ? "rapid" : tabs[0]; tabParts.Clear();
+            var bd = core.Board; boardKind = bd.Kind; tabs = new[] { bd.Remap ? "keys" : null, bd.Remap && bd.Keys == null || bd.Zones.Count > 0 ? "light" : null, bd.Mag != null ? "rapid" : null, bd.Mag != null && bd.Mag.MaxPairs > 0 ? "socd" : null }.Where(t => t != null).ToArray(); if (!tabs.Contains(tab)) tab = tabs.Contains("rapid") && !bd.Remap ? "rapid" : tabs[0]; tabParts.Clear();
             var g = Ui.Rows("Auto", "14", "*", "14", "Auto", "14", "Auto"); page["keyboard"] = g;
             // strip: polling rate first, tabs after it
             var strip = Ui.Cols("Auto", "*"); rate = null;
@@ -77,7 +77,7 @@ namespace Hayen
             m.Children.Add(Ui.Row(Ui.Text("바꿀 키", 12.5, .6).At(0, 0, 12), prev, targetTap.At(6, 0, 6), next).At(0, 0, 20).Cell(1));
             read = new Pill("현재 키 읽기", async () => await core.ReadKey()); write = new Pill("장비에 적용", async () => { if (core.Trusted) await core.WriteKey(); else await core.Trust(); }, true); m.Children.Add(Ui.Row(read.At(0, 0, 10), write).Cell(2));
             undo = new Pill("직전 변경 복구", async () => await core.UndoKey(), false, 42, "\uE7A7"); kbSave = new Pill("프로필 저장", async () => await core.SaveKeyboard()); kbRestore = new Pill("프로필 복원", async () => await core.RestoreKeyboard());
-            var foot = Ui.Cols("Auto", "10", "Auto", "10", "Auto", "*", "Auto", "Auto").Cell(0, 6); foot.Add(undo, kbSave.Cell(2), kbRestore.Cell(4), (via = new Pill("공식 VIA", () => Web(ViaUrl), false, 42, "\uE8A7")).Cell(6), (kbFirm = new Pill("펌웨어", () => Web(CidooUrl), false, 42, "\uE8A7").At(10)).Cell(7));
+            var foot = Ui.Cols("Auto", "10", "Auto", "10", "Auto", "*", "Auto", "Auto").Cell(0, 6); foot.Add(undo, kbSave.Cell(2), kbRestore.Cell(4), Site(5), (via = new Pill("공식 VIA", () => Web(ViaUrl), false, 42, "\uE8A7")).Cell(6), (kbFirm = new Pill("펌웨어", () => Web(CidooUrl), false, 42, "\uE8A7").At(10)).Cell(7));
             g.Add(mid, foot); tabParts["keys"] = new FrameworkElement[] { boardBox, mid, foot };
         }
         Pill via;

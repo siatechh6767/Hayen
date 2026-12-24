@@ -6,10 +6,10 @@ static class HeroHallTests{
  static string Hex(byte[] b){return BitConverter.ToString(b);}static string Dump(SimHeroKeys f){return string.Join("|",f.Keys.SelectMany(t=>t.OrderBy(x=>x.Key).Select(x=>x.Key+":"+Hex(x.Value))))+string.Join("|",f.Jobs.OrderBy(x=>x.Key).Select(x=>x.Key+":"+Hex(x.Value)));}
  static bool Throws(Action a){try{a();return false;}catch{return true;}}
  static System.Threading.Tasks.Task<bool> Say(bool b){return System.Threading.Tasks.Task.FromResult(b);}
- public static void Run(Action<string,bool> Ok){Hero(Ok,0x103E,"HERO cable: ");Hero(Ok,0x106C,"HERO receiver: ");Models(Ok);Mini(Ok,0x80A1,"MINI60 cable: ");Mini(Ok,0xFEFC,"MINI60 receiver: ");}
+ public static void Run(Action<string,bool> Ok){Hero(Ok,0x103E,"HERO cable: ");Hero(Ok,0x106C,"HERO receiver: ");HeroMap(Ok,0x103E,"HERO keys, cable: ");HeroMap(Ok,0x106C,"HERO keys, receiver: ");Models(Ok);Mini(Ok,0x80A1,"MINI60 cable: ");Mini(Ok,0xFEFC,"MINI60 receiver: ");MiniMap(Ok,0x80A1,"MINI60 keys, cable: ");MiniMap(Ok,0xFEFC,"MINI60 keys, receiver: ");}
  static void Hero(Action<string,bool> Ok,int product,string N){
   var f=new SimHeroKeys(product);var c=HallTests.Make(f);const int W=30,A=43,S=44,D=45;
-  Ok(N+"found, 68 keys, asks first",c.Kb!=null&&c.Def.Name=="AULA HERO 68 XS"&&c.Def.Keys.Count==68&&!c.Def.Safe&&!c.Trusted&&!c.Board.View&&!c.Board.Remap&&HallTests.Key(c,"W")==W&&HallTests.Key(c,"Fn")==72&&c.Board.Url=="https://hero.aulastar.com/");
+  Ok(N+"found, 68 keys, asks first",c.Kb!=null&&c.Def.Name=="AULA HERO 68 XS"&&c.Def.Keys.Count==68&&!c.Def.Safe&&!c.Trusted&&!c.Board.View&&c.Board.Remap&&c.Layers==1&&HallTests.Key(c,"W")==W&&HallTests.Key(c,"Fn")==72&&c.Board.Url=="https://hero.aulastar.com/");
   Ok(N+"connecting only reads",f.Writes==0&&f.Bad.Count==0);Ok(N+"published identity frame",f.Log[0]=="09-82-01-00-01-00-06"+string.Concat(Enumerable.Repeat("-00",56))+"-6C");Ok(N+"published light frame checksums",f.Log.Any(x=>x.StartsWith("09-84-01-")&&x.EndsWith("-70"))&&f.Log.Any(x=>x.StartsWith("09-84-06-")&&x.EndsWith("-6B")));
   var q=HallTests.At(c,"Q");Ok(N+"values in the keyboard's unit",q.Act==1000&&!q.Rapid&&q.Down==100&&q.Top==0&&q.Bottom==0&&c.Mag.MaxAct==3400&&c.Mag.MinAct==100&&c.Mag.MaxDead==500&&c.Mag.MaxPairs==20&&c.Mag.Modes.Length==4);
   Ok(N+"rate and light",c.Board.Rate==2000&&c.Board.Rates.Length==4&&c.Board.Zones.Count==2&&c.Board.Lights[0].Effect==9&&c.Board.Lights[0].Bright==12&&c.Board.Lights[0].Speed==1&&c.Board.Lights[0].Many&&c.Board.Lights[1].Bright==2);
@@ -37,8 +37,42 @@ static class HeroHallTests{
   HallTests.Light(c,l=>{l.Effect=19;return l;});Ok(N+"custom effect, speed adjusted by the keyboard",Hex(f.Main)=="13-07-FF-00-00-14-00"&&!c.Bad&&!c.LightDirty);HallTests.Light(c,l=>{l.Many=false;l.Hue=170;l.Sat=255;return l;});Ok(N+"colour",f.Main[1]==0&&f.Main[2]==0&&f.Main[4]>250&&!c.Bad);
   c.PickZone(1);HallTests.Light(c,l=>{l.Effect=3;return l;});Ok(N+"side light",Hex(f.Side)=="03-07-00-00-00-02-01"&&!c.Bad);
   if(product==0x106C){f.Drop=3;HallTests.Put(c,new[]{"Q"},t=>{t.Act=700;return t;});Ok(N+"lost pieces are sent again",!c.Bad&&HallTests.At(c,"Q").Act==700);}
-  var ok=new[]{"82","84","92","93","95","96","99","04","12","13","16","19"};Ok(N+"nothing outside the known commands was ever sent",f.Bad.Count==0&&f.Log.All(x=>ok.Contains(x.Substring(3,2))));
+  var ok=new[]{"82","83","84","92","93","95","96","99","03","04","12","13","16","19"};Ok(N+"nothing outside the known commands was ever sent",f.Bad.Count==0&&f.Log.All(x=>ok.Contains(x.Substring(3,2))));
   f.Id=0x110000000003;c.ResetSwitches();w=f.Writes;Ok(N+"another keyboard in between gets nothing",Throws(()=>c.Mag.Write(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device,c.MagBase,c.MagBase))&&f.Writes==w);
+ }
+ static void Pick(Core c,string label){c.Pick(c.Def.Keys.First(k=>k.Label==label));c.ReadKey().Wait();}
+ static void Key(Core c,string label,int code){Pick(c,label);c.SetTarget(code);c.WriteKey().Wait();}
+ static string Drawn(Core c){return string.Join("|",c.Def.Keys.Select(k=>k.Label+":"+k.X+","+k.Y+","+k.Col));}
+ static string Maps(SimHeroKeys f){return string.Join("|",f.Map.SelectMany(t=>t.OrderBy(x=>x.Key).Select(x=>x.Key+":"+Hex(x.Value))));}
+ static void HeroMap(Action<string,bool> Ok,int product,string N){
+  var f=new SimHeroKeys(product);var c=HallTests.Make(f);const int W=30,A=43,D=45;string all=Maps(f),rest=Dump(f),drawn=Drawn(c);
+  Pick(c,"Esc");Ok(N+"published question for Esc",c.Current==41&&f.Log.Last(x=>x.StartsWith("09-83"))=="09-83-00-00-01-00-02-00-01"+string.Concat(Enumerable.Repeat("-00",54))+"-6F");
+  Pick(c,"W");c.SetTarget(4);c.WriteKey().Wait();Ok(N+"nothing written before the owner allows it",f.Writes==0&&c.Current==26);c.Trust().Wait();
+  c.WriteKey().Wait();Ok(N+"W types A: right bytes",f.Log.Any(x=>x.StartsWith("09-03-00-00-01-00-06-00-1E-00-00-00-04-00"))&&Hex(f.Map[0][W])=="00-00-00-04"&&!c.Bad&&c.Current==4&&f.Writes==1);
+  c.Scan().Wait();Ok(N+"same drawing after a scan",Drawn(c)==drawn&&c.LabelOf(c.Def.Keys.First(k=>k.Label=="W"))=="A");
+  HallTests.Put(c,new[]{"W"},t=>{t.Act=500;return t;});HallTests.Pair(c,"W","D",0);Ok(N+"switches and SOCD still go by the key itself",Hex(f.Keys[0][W])=="00-64-00"&&Hex(f.Keys[0][A])=="00-C8-00"&&f.Jobs.Count==2&&f.Jobs.ContainsKey(W)&&f.Jobs.ContainsKey(D)&&!c.Bad);
+  int w=f.Writes;Key(c,"W",5);Ok(N+"a SOCD key is refused",c.Bad&&f.Writes==w&&Hex(f.Map[0][W])=="00-00-00-04");c.DropPair(c.MagDraft.Pairs[0]);HallTests.Put(c,new[]{"W"},t=>{t.Act=1000;return t;});Key(c,"W",26);Key(c,"W",6);c.UndoKey().Wait();Ok(N+"undo: everything as before",Maps(f)==all&&Dump(f)==rest&&!c.Bad);
+  Key(c,"W",228);Ok(N+"modifier as a bit",Hex(f.Map[0][W])=="00-10-00-00"&&c.Current==228&&!c.Bad);Key(c,"W",26);Pick(c,"Win");Ok(N+"modifier read from its bit",c.Current==227);Key(c,"Win",57);Ok(N+"modifier key replaced",Hex(f.Map[0][68])=="00-00-00-39"&&!c.Bad);c.UndoKey().Wait();Ok(N+"and back",Maps(f)==all);
+  w=f.Writes;Key(c,"Fn",4);Ok(N+"Fn is refused",f.Writes==w&&c.Current==Codes.Fn);foreach(var x in new[]{new byte[]{3,1,1,0},new byte[]{2,0,0,0xE9},new byte[]{1,1,1,0},new byte[]{0,1,6,0},new byte[]{0,1,0,41},new byte[]{0,3,0,0},new byte[]{0xFF,0xFF,0xFF,0xFF},new byte[]{0,0,0,0xAF}}){f.Map[0][W]=x;Key(c,"W",4);Ok(N+"job "+Hex(x)+" is refused",f.Writes==w&&c.Current==Codes.Other);}f.Map[0][W]=new byte[]{0,0,0,26};
+  Key(c,"W",200);Ok(N+"a number without a key is refused",f.Writes==w&&c.Bad);f.Jobs[W]=new byte[]{1,0,W,0,0,0,26,0,1};Key(c,"W",4);Ok(N+"toggle key is refused",c.Bad&&f.Writes==w);f.Jobs.Clear();
+  f.Deaf=3;Key(c,"W",4);Ok(N+"ignored write is reported",c.Bad&&Maps(f)==all);f.Deaf=-1;f.Garble=1;Key(c,"W",4);Ok(N+"wrongly stored: old key put back",c.Bad&&Maps(f)==all&&f.Garble==0);f.Mute=f.Writes;Key(c,"W",4);Ok(N+"no answer is reported",c.Bad&&Maps(f)==all);f.Mute=-1;
+  c.SaveKeyboard().Wait();Key(c,"W",4);Key(c,"Win",57);c.RestoreKeyboard().Wait();Ok(N+"profile restored",Maps(f)==all&&!c.Bad);if(product==0x106C){f.Drop=3;Key(c,"W",4);Ok(N+"lost pieces are sent again",!c.Bad&&Hex(f.Map[0][W])=="00-00-00-04");Key(c,"W",26);}
+  Ok(N+"only known commands, normal layer only",f.Bad.Count==0&&f.Log.All(x=>!x.StartsWith("09-83-01")&&!x.StartsWith("09-03-01"))&&Dump(f)==rest);
+  Pick(c,"W");w=f.Writes;f.Id=0x110000000003;c.SetTarget(4);c.WriteKey().Wait();Ok(N+"another keyboard in between gets nothing",f.Writes==w);
+  f=new SimHeroKeys(product);f.Map[0].Remove(50);c=HallTests.Make(f);Ok(N+"unreadable keymap leaves the rest",c.Kb!=null&&!c.Board.Remap&&c.Mag!=null&&c.Board.Zones.Count==2&&c.Def.Keys.Count==68);
+  f=new SimHeroKeys(product);foreach(int k in f.Map[0].Keys.ToArray())f.Map[0][k]=new byte[]{0,0,0,4};c=HallTests.Make(f);Ok(N+"drawing does not depend on what keys type",Drawn(c)==drawn);
+ }
+ static void MiniMap(Action<string,bool> Ok,int product,string N){
+  var f=new SimAulaMiniKeys(product);var c=HallTests.Make(f);const int W=34*4;string drawn=Drawn(c);Func<Dictionary<int,byte[]>> copy=()=>f.Mem.ToDictionary(x=>x.Key,x=>(byte[])x.Value.Clone());var m=copy();Func<bool> same=()=>m.All(x=>x.Value.SequenceEqual(f.Mem[x.Key]));Func<int,string> at=o=>BitConverter.ToString(f.Mem[0x12],o,4);
+  Key(c,"W",5);Ok(N+"W types B: documented entry",at(W)=="02-00-05-00"&&!c.Bad&&c.Current==5);Ok(N+"nothing else changed",Only(f.Mem[0x12],m[0x12],Enumerable.Range(W,4).ToArray())&&m.All(x=>x.Key==0x12||x.Value.SequenceEqual(f.Mem[x.Key])));
+  c.Scan().Wait();Ok(N+"same drawing after a scan",Drawn(c)==drawn&&c.LabelOf(c.Def.Keys.First(k=>k.Label=="W"))=="B");HallTests.Put(c,new[]{"W"},t=>{t.Act=3000;return t;});Ok(N+"switches still go by the key itself",f.Mem[0x17][34*8+2]==0x2C&&!c.Bad);HallTests.Put(c,new[]{"W"},t=>{t.Act=1000;return t;});
+  int w=f.Writes;HallTests.Pair(c,"W","S",0);Ok(N+"no SOCD on a changed key",c.Bad&&f.Writes==w);c.ResetSwitches();HallTests.Pair(c,"A","D",0);w=f.Writes;Key(c,"A",5);Ok(N+"SOCD key is refused",f.Writes==w&&c.Current==Codes.Other);c.DropPair(c.MagDraft.Pairs[0]);c.ApplySwitches().Wait();c.UndoKey().Wait();Ok(N+"undo: every byte as before",same()&&!c.Bad);
+  Key(c,"W",225);Ok(N+"modifier as a bit",at(W)=="02-02-00-00"&&c.Current==225&&!c.Bad);c.UndoKey().Wait();Pick(c,"Win");Ok(N+"factory modifier",c.Current==227);Key(c,"Win",4);c.UndoKey().Wait();Ok(N+"changed and back",same());
+  w=f.Writes;foreach(var l in new[]{"Esc","Caps","Fn"}){Key(c,l,4);Ok(N+l+" is refused",f.Writes==w&&!Codes.Basic(c.Current));}foreach(var x in new[]{new byte[]{3,0xE9,0,0},new byte[]{1,4,0,0},new byte[]{2,1,6,0},new byte[]{2,0,4,1},new byte[]{2,3,0,0},new byte[]{2,0,0,0}}){x.CopyTo(f.Mem[0x12],W);Key(c,"W",4);Ok(N+"job "+Hex(x)+" is refused",f.Writes==w&&!Codes.Basic(c.Current));}new byte[4].CopyTo(f.Mem[0x12],W);
+  Key(c,"W",200);Ok(N+"a number without a key is refused",f.Writes==w&&c.Bad);f.Deaf=0x22;Key(c,"W",4);Ok(N+"ignored write is reported",c.Bad&&same());f.Deaf=-1;f.Garble=1;Key(c,"W",4);Ok(N+"another byte stored wrongly: old table put back",c.Bad&&same()&&f.Garble==0);
+  c.SaveKeyboard().Wait();Key(c,"W",4);Key(c,"Q",7);c.RestoreKeyboard().Wait();Ok(N+"profile restored",same()&&!c.Bad);Ok(N+"only known commands",f.Bad.Count==0&&f.Log.All(x=>!x.StartsWith("AA-16")&&!x.StartsWith("AA-26")));
+  Pick(c,"W");w=f.Writes;f.Mem[0x10][6]=1;c.SetTarget(4);c.WriteKey().Wait();Ok(N+"wrong identity gets nothing",f.Writes==w);
+  f=new SimAulaMiniKeys(product);f.Mem[0x10][8]=0x54;c=HallTests.Make(f);Key(c,"W",4);Ok(N+"other firmware asks first",f.Writes==0&&c.Board.Remap&&!c.Trusted);
  }
  static void Models(Action<string,bool> Ok){
   const string N="HERO models: ";foreach(var x in new[]{new{Id=0x110000000003L,Name="AULA HERO 68 HE",Keys=68},new{Id=0x110000000005L,Name="AULA HERO 84 HE",Keys=84},new{Id=0x110000000016L,Name="AULA HERO 87 HE",Keys=87},new{Id=0x11000000003FL,Name="AULA HERO 99 HE",Keys=102},new{Id=0x140000000001L,Name="AULA HERO 100",Keys=104}}){
@@ -50,7 +84,7 @@ static class HeroHallTests{
  }
  static void Mini(Action<string,bool> Ok,int product,string N){
   var f=new SimAulaMiniKeys(product);var c=HallTests.Make(f);const int W=34*8;int piece=product==0x80A1?56:24;
-  Ok(N+"found, 61 keys, no confirmation on the checked firmware",c.Kb!=null&&c.Def.Name=="AULA MINI60 HE MAX"&&c.Def.Keys.Count==61&&c.Def.Safe&&c.Trusted&&!c.Board.Remap&&HallTests.Key(c,"W")==34);
+  Ok(N+"found, 61 keys, no confirmation on the checked firmware",c.Kb!=null&&c.Def.Name=="AULA MINI60 HE MAX"&&c.Def.Keys.Count==61&&c.Def.Safe&&c.Trusted&&c.Board.Remap&&c.Layers==1&&HallTests.Key(c,"W")==34);
   Ok(N+"connecting only reads",f.Writes==0&&f.Bad.Count==0);Ok(N+"documented first frame",f.Log[0].StartsWith("AA-10-"+piece.ToString("X2")+"-00-00-00-"+(piece==56?"01":"00")+"-00-00"));
   Ok(N+"values",c.MagBase.Tunes.All(t=>t.Act==1000&&t.Rapid&&t.Down==100&&t.Up==100)&&c.Mag.MaxAct==3800&&c.Mag.MinRt==20&&c.Mag.MaxRt==2000&&!c.Mag.HasTop&&c.Board.Rate==8000&&c.Board.Lights[0].Effect==3&&c.Board.Lights[0].Bright==4&&c.Board.Lights[0].Many);
   var m=f.Mem.ToDictionary(x=>x.Key,x=>(byte[])x.Value.Clone());HallTests.Put(c,new[]{"W"},t=>{t.Act=3000;t.Down=50;t.Up=80;return t;});Ok(N+"W: right bytes, type and flags kept",BitConverter.ToString(f.Mem[0x17],W,8)=="05-81-2C-01-05-00-08-00"&&!c.Bad&&!c.MagDirty);Ok(N+"nothing else changed",Only(f.Mem[0x17],m[0x17],Enumerable.Range(W,8).ToArray())&&Only(f.Mem[0x12],m[0x12]));

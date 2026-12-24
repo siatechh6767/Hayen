@@ -102,6 +102,7 @@ namespace Hayen
                 Check(p, d); int a = Active(p, d); var c = Load(p, d, Config(a));
                 var m = new AceKeys { Step = 10, MinAct = 100, MaxAct = 3400, RtStep = 10, MinRt = 20, MaxRt = 3400, MaxDead = 500, HasTop = true, HasBottom = true, MaxPairs = 16, Modes = new[] { Last, Neutral, First, Second }, Raw = new[] { 0, 3, 1, 2 }, ids = f.Keys.Select(Magnet.Id).ToArray() };
                 var b = new Board { Mag = m, State = m.Read(p, d, a, c) }; int r = c[4] & 15; if (r >= 1 && r <= 4) { b.Rates = Hz; b.Rate = 8000 >> r - 1; b.SetRate = SetHz; }
+                if (Windows(c, a)) b.Keys = new AceMap { Layers = 2, Profile = a };
                 b.Zones.Add(new Glow(false)); if (d.Vendor == 0x41E4) b.Zones.Add(new Glow(true)); foreach (Glow z in b.Zones) b.Lights.Add(z.From(c)); return b;
             }
         }
@@ -111,6 +112,34 @@ namespace Hayen
             using (var p = bus.Open(d, true)) { Check(p, d); var m = Config(Active(p, d)); var was = Load(p, d, m); var want = (byte[])was.Clone(); change(want); Run(p, d, new Job { Area = m, Was = was, Want = want }); }
         }
         static void SetHz(IBus bus, Device d, int hz) { int i = Array.IndexOf(Hz, hz); if (i < 0) throw new Exception("폴링레이트 미확인"); Edit(bus, d, c => c[4] = (byte)(c[4] & 0xF0 | 4 - i)); }
+
+        // ---- keymap: 3 bytes a key, four layers a profile: Windows, Windows Fn, Mac, Mac Fn ----
+        /// <summary>True when the settings point at the Windows layers of this profile. In Mac mode keys are not offered.</summary>
+        static bool Windows(byte[] c, int a) { return (c[1] & 15) == 4 * a; }
+        /// <summary>What an entry does. Unlike Code it tells an empty place from a job Hayen has no name for.</summary>
+        static int Does(byte[] m, int s)
+        {
+            int t = m[s * 3], a = m[s * 3 + 1], b = m[s * 3 + 2]; if (t == 0xF0 && a == 0xFF) return Codes.Fn; if (a == 0 && b == 0 && (t == 0 || t == 0x10)) return 0; if (t != 0x10) return Codes.Other;
+            if (a == 0) return b >= 4 && b < 232 ? b : Codes.Other; if (b == 0) for (int i = 0; i < 8; i++) if (a == 1 << i) return 224 + i; return Codes.Other; // a key together with modifiers is a combination
+        }
+        class AceMap : KeyMap
+        {
+            public int Profile; // the one on screen: once the keyboard itself switches profile or mode, the page is out of date
+            Area Open(IPipe p, Device d, int layer)
+            {
+                Check(p, d); int a = Active(p, d); if (a != Profile || !Windows(Load(p, d, Config(a)), a)) throw new Exception("현재 값이 변경되었습니다. 다시 읽으세요."); return Map(a, layer);
+            }
+            public override int[] Read(IBus bus, Device d, int layer, int cols) { using (var p = bus.Open(d, true)) { var m = Load(p, d, Open(p, d, layer)); return Enumerable.Range(0, Slots).Select(s => Does(m, s)).ToArray(); } }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (slot >= Slots || code >= 232) throw new Exception("Invalid key");
+                using (var p = bus.Open(d, true))
+                {
+                    var area = Open(p, d, layer); var was = Load(p, d, area); if (!Codes.Basic(Does(was, slot)) || Enumerable.Range(0, Slots).Any(s => was[s * 3] >= 0x93 && was[s * 3] <= 0x95 && was[s * 3 + 2] == slot)) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); // also when a pair names it as its partner
+                    var want = (byte[])was.Clone(); (code >= 224 ? new byte[] { 0x10, (byte)(1 << code - 224), 0 } : new byte[] { 0x10, 0, (byte)code }).CopyTo(want, slot * 3); Run(p, d, new Job { Area = area, Was = was, Want = want });
+                }
+            }
+        }
 
         // ---- switches: 8 bytes a key ----
         // 0 switch type, 1 mode (low half: 0 off, 1 or 2 rapid trigger) and SOCD rule (high half), then three 9-bit distances, each one less than meant: 2 press point, 4 press again, 6 release.
@@ -200,7 +229,7 @@ namespace Hayen
         // slot : what the key types, as read from an Ace 68 Air III
         const string Places = "26:29 64:1E 22:1F 2:20 60:21 38:22 78:23 76:24 27:25 67:26 65:27 5:2D 28:2E 8:2A 55:49 66:2B 4:14 83:1A 0:08 40:15 18:17 16:1C 47:18 7:0C 25:12 45:13 68:2F 48:30 30:31 70:4C 46:39 81:04 80:16 82:07 58:09 36:0A 56:0B 3:0D 41:0E 12:0F 52:33 72:34 34:28 10:4B "
             + "6:E1 44:1D 49:1B 29:06 9:19 69:05 43:11 23:10 21:36 1:37 32:38 54:E5 53:52 50:4E 11:E0 71:E3 31:E2 63:2C 61:E6 14:FF 74:E4 33:50 73:51 13:4F";
-        public Dictionary<int, byte[]> Mem = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>(), Bad = new List<string>(); public int Writes, Deaf = -1, Garble = -1, Mute = -1; readonly int product;
+        public Dictionary<int, byte[]> Mem = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>(), Bad = new List<string>(); public int Writes, Deaf = -1, Garble = -1, Garbles = 1, Mute = -1; readonly int product;
         public SimAceKeys() : this(0x2132) { }
         public SimAceKeys(int product)
         {
@@ -222,7 +251,7 @@ namespace Hayen
                 string line = BitConverter.ToString(m, 1); int cmd = m[2], n = m[5], at = m[6] | m[7] << 8, sum = 0; s.Log.Add(line); for (int i = 5; i < m.Length; i++) sum += m[i]; bool put = cmd == 6 || cmd == 9 || cmd == 0xA1 || cmd == 0xA5; int key = cmd == 9 ? 8 : put ? cmd - 1 : cmd;
                 if (m.Length != 65 || m[0] != 0 || m[1] != 0x55 || m[3] != 0 || m[8] != 0 || m[4] != (byte)sum || n < 1 || n > 56 || !s.Mem.ContainsKey(key) || cmd != 3 && at + n > s.Mem[key].Length || !put && m.Skip(9).Any(b => b != 0)) { s.Bad.Add(line); return; }
                 var a = s.Mem[key]; q.Enqueue(new byte[65]); var note = new byte[65]; note[1] = 0xA0; note[2] = 0x10; q.Enqueue(note); // idle noise and a moving key
-                if (put) { s.Writes++; if (s.Mute >= 0 && s.Writes > s.Mute) return; if (s.Deaf != cmd) Array.Copy(m, 9, a, at, n); if (s.Garble == cmd) { a[at] ^= 0x40; s.Garble = -1; } }
+                if (put) { s.Writes++; if (s.Mute >= 0 && s.Writes > s.Mute) return; if (s.Deaf != cmd) Array.Copy(m, 9, a, at, n); if (s.Garble == cmd) { a[at] ^= 0x40; if (--s.Garbles <= 0) s.Garble = -1; } }
                 var r = new byte[65]; r[1] = 0xAA; r[2] = m[2]; r[6] = m[6]; r[7] = m[7]; int k = put ? n : Math.Min(n, a.Length - at); r[5] = (byte)k; if (put) Array.Copy(m, 9, r, 9, k); else Array.Copy(a, at, r, 9, k); int t = 0; for (int i = 5; i < 65; i++) t += r[i]; r[4] = (byte)t; q.Enqueue(r);
             }
         }

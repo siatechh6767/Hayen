@@ -61,6 +61,7 @@ namespace Hayen
             {"장치에서 확인된 프로필 저장 완료","Mouse profile saved"},{"저장된 프로필 없음","No saved profile"},{"프로필 값이 올바르지 않습니다.","The profile contains invalid values."},{"프로필 불러오기 완료 · 적용 버튼으로 장치에 반영","Profile loaded · press Apply to send it"},
             {"연결됨 · 현재 값을 읽을 수 없는 모델","Connected · this model cannot be read"},{"연결됨 · 마지막으로 보낸 값 표시","Connected · showing last sent values"},{"X3로 전송 완료 · 실제 값은 앱에서 확인할 수 없습니다","Sent to X3 · the app cannot verify it"},{"프로필 저장 완료","Profile saved"},{"표시된 값을 X3로 보낼까요? 이 마우스는 적용 결과를 앱에서 확인할 수 없습니다.","Send these values to the X3? The app cannot verify the result on this mouse."},
             {"정말 X3인지 확인하세요. 같은 수신기를 쓰는 다른 모델일 수 있습니다. 이 마우스는 현재 설정을 읽을 수 없어서, 적용하면 DPI 단계·색상·센서 설정이 모두 새 값으로 바뀌고 이전 값으로 자동 복구할 수 없습니다.","Make sure this is an X3; other models may use the same receiver. Its current settings cannot be read, so applying replaces all DPI stages, colours and sensor options, and the old values cannot be restored automatically."},
+            {"이 키보드에는 지정할 수 없는 키입니다.","This key cannot be assigned on this keyboard."},
             {"배터리 {0}% · 충전 중","Battery {0}% · charging"},
             {"배터리 {0}%","Battery {0}%"},
             {"새 버전을 확인하지 못했습니다: {0}","Could not check for a new version: {0}"},

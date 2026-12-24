@@ -73,7 +73,7 @@ namespace Hayen
         public static int GetKey(IBus bus, Device d, int l, int slot) { using (var p = bus.Open(d, true)) return Code(Layer(p, l, Ask(p, d)), slot); }
         public static void SetKey(IBus bus, Device d, int l, int slot, int code)
         {
-            if (!Codes.Basic(code)) throw new Exception("Unsupported key");
+            if (!Codes.Basic(code)) throw new Exception("이 키보드에는 지정할 수 없는 키입니다.");
             using (var p = bus.Open(d, true))
             {
                 var i = Ask(p, d); if (slot < 0 || slot >= i.Slots) throw new Exception("Invalid key"); var now = Layer(p, l, i); if (now[slot * 3] != 0x10) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다.");

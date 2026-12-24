@@ -9,6 +9,31 @@ Models added in 0.22. **With Hayen, all of them were tested on simulated devices
 - **보기 전용 / View only**: 값만 보여 주고 변경은 공식 사이트 / Values are shown, changes on the official page.
 - **공식 사이트 / Official page**: 인식만 하고 버튼으로 연결 / Recognised, with a button to the maker's page.
 
+## 키 변경 / Key remapping
+
+0.25부터 아래 모델은 키도 바꿀 수 있습니다. 바꾸기 전에 지금 키를 읽고, 바꾼 뒤 다시 읽어 확인합니다. Fn 키, 매크로, 미디어 키, SOCD 같은 다른 기능이 지정된 키는 바꾸지 않습니다. **Hayen으로는 가상 장치에서만 테스트했습니다.**
+
+Since 0.25 these models can remap keys too. The key is read before and after each change. Fn, macro and media keys, and keys with another job such as SOCD, are left alone. **With Hayen, tested on simulated devices only.**
+
+| 모델 / Models | 상태 / Status | 레이어 / Layers |
+|---|---|---|
+| MCHOSE Ace 68 Air III (1.16) | 바로 변경 / Ready | 기본, Fn (Windows 모드에서만) / Base, Fn (Windows mode only) |
+| MCHOSE Ace 68 Air II, Ace 68 V2 III, Mix 87 III | 변경 허용 / Allow first | 위와 같음 / Same |
+| AULA MINI60 HE MAX (1.53) | 바로 변경 / Ready | 기본 / Base |
+| AULA HERO | 변경 허용 / Allow first | 기본 (Windows) / Base (Windows) |
+| AULA WIN 68 HE MAX | 변경 허용 / Allow first | 기본, Fn / Base, Fn |
+| Wallhack K-001 | 변경 허용 / Allow first | 기본, Fn / Base, Fn |
+| Akko MOD007S V3 HE UK / MOD007 용의 해 V2 / Year of the Dragon V2 (5.09) | 바로 변경 / Ready | 기본 / Base |
+| 그 밖의 신형 Akko, MonsGeek, Veekos HE 92종 / 92 other newer models | 변경 허용 / Allow first | 기본 / Base |
+| Epomaker G84 HE | 변경 허용 / Allow first | 기본 / Base |
+| Everglide AE64 Pro, AE64 Max | 변경 허용 / Allow first | 기본, Fn1 / Base, Fn1 |
+| Arbiter Polar 65, Nimbus 65 | 변경 허용 / Allow first | 기본 / Base |
+| Arbiter Polar 65 PRO, 65+, 75 PRO | 변경 허용 / Allow first | 기본, FN / Base, FN |
+
+**아직 안 되는 모델 / Not offered:** Wooting, SteelSeries, Redragon, DrunkDeer, Attack Shark, ATK, Wuque, darkFlash, AULA WIN 60 HE MAX. 현재 키를 읽을 수 없거나, 저장 방식 또는 실물 확인 자료가 부족합니다. 공식 프로그램을 이용하세요. / The current keys cannot be read, or the way they are stored or its testing on real hardware is not documented well enough. Use the official software.
+
+## 모델 목록 / Models
+
 변경할 수 있는 모델에도 "공식 설정 열기" 버튼이 있습니다. / Adjustable models have the official page button too.
 
 | 브랜드 / Brand | 모델 / Models | 상태 / Status | 기능 / Settings |

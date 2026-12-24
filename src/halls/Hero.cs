@@ -17,7 +17,7 @@ namespace Hayen
 
     /// <summary>
     /// Messages of 63 bytes behind report id 9: command (reading adds 80), part, kind, pages, page, length, 56 bytes of data, checksum. Keys have fixed numbers that all models share, and every key record starts with its number.
-    /// The receiver carries the same messages in small numbered pieces, each confirmed by the other side. Reset, calibration, profile, keymap, macro and firmware commands are not implemented on purpose.
+    /// The receiver carries the same messages in small numbered pieces, each confirmed by the other side. Reset, calibration, profile, macro and firmware commands are not implemented on purpose.
     /// </summary>
     public class HeroKeys : Magnet
     {
@@ -37,7 +37,7 @@ namespace Hayen
             return null;
         }
         // what the keys numbered 1 to 104 type
-        static readonly int[] Types = "41 58 59 60 61 62 63 64 65 66 67 68 69 53 30 31 32 33 34 35 36 37 38 39 45 46 42 43 20 26 8 21 23 28 24 12 18 19 47 48 49 57 4 22 7 9 10 11 13 14 15 51 52 40 225 29 27 6 25 5 17 16 54 55 56 229 224 227 226 44 230 0 228 82 81 80 79 83 84 85 86 87 88 99 98 89 90 91 92 93 94 95 96 97 70 71 72 73 76 74 77 75 78 101".Split(' ').Select(int.Parse).ToArray();
+        internal static readonly int[] Types = "41 58 59 60 61 62 63 64 65 66 67 68 69 53 30 31 32 33 34 35 36 37 38 39 45 46 42 43 20 26 8 21 23 28 24 12 18 19 47 48 49 57 4 22 7 9 10 11 13 14 15 51 52 40 225 29 27 6 25 5 17 16 54 55 56 229 224 227 226 44 230 0 228 82 81 80 79 83 84 85 86 87 88 99 98 89 90 91 92 93 94 95 96 97 70 71 72 73 76 74 77 75 78 101".Split(' ').Select(int.Parse).ToArray();
         static IEnumerable<int> Numbers(int size)
         {
             Func<int, int, IEnumerable<int>> r = (a, b) => Enumerable.Range(a, b - a + 1); if (size == 87) return r(1, 77).Concat(r(95, 104));
@@ -53,7 +53,7 @@ namespace Hayen
             public void Dispose() { p.Dispose(); }
             static bool Allowed(byte[] b)
             {
-                switch (b[0]) { case 0x82: return b[1] == 1 || b[1] == 4 || b[1] == 6 || b[1] == 8; case 0x84: case 0x04: return b[1] == 1 || b[1] == 6 || b[1] == 0x17; case 0x12: return b[2] == 0 || b[2] == 4; }
+                switch (b[0]) { case 0x82: return b[1] == 1 || b[1] == 4 || b[1] == 6 || b[1] == 8; case 0x84: case 0x04: return b[1] == 1 || b[1] == 6 || b[1] == 0x17; case 0x12: return b[2] == 0 || b[2] == 4; case 0x83: case 0x03: return b[1] == 0; }
                 return Array.IndexOf(new byte[] { 0x92, 0x93, 0x95, 0x96, 0x99, 0x13, 0x16, 0x19 }, b[0]) >= 0;
             }
             static byte Check(byte[] b) { int s = 9; for (int i = 0; i < 62; i++) s += b[i]; return (byte)(255 - (s & 255)); }
@@ -101,7 +101,7 @@ namespace Hayen
         /// <summary>The records of these keys: width bytes each, starting with the key's number.</summary>
         static Dictionary<int, byte[]> Rows(Line p, byte cmd, int width, IEnumerable<int> keys)
         {
-            var o = new Dictionary<int, byte[]>(); var all = keys.ToArray(); int per = width == 8 ? 6 : width == 5 ? 11 : 18;
+            var o = new Dictionary<int, byte[]>(); var all = keys.ToArray(); int per = width == 8 ? 6 : width == 6 ? 9 : width == 5 ? 11 : 18;
             for (int at = 0; at < all.Length; at += per)
             {
                 var l = all.Skip(at).Take(per).ToArray(); var r = p.Ask(cmd, 0, 0, l.SelectMany(Key).ToArray(), x => Enumerable.Range(0, l.Length).All(i => U16(x, 6 + i * width) == l[i])); for (int i = 0; i < l.Length; i++) o[l[i]] = r.Skip(6 + i * width).Take(width).ToArray();
@@ -139,7 +139,7 @@ namespace Hayen
                 var b = new Board { Mag = m, State = m.Read(p) }; if (b.State.Tunes.Any(t => t.Act < 50 || t.Act > 4500)) throw Hall.Odd(); // the unit cannot be right
                 try { int r = p.Ask(0x84, 0x17, 0, new byte[1])[6]; if (r < 7) { b.Rate = Hz[r]; b.Rates = new[] { b.Rate, 1000, 2000, 4000, 8000 }.Distinct().OrderBy(x => x).ToArray(); b.SetRate = SetHz; } } catch { }
                 foreach (var z in new[] { new Glow(false), new Glow(true) }) try { var l = z.Read(p); b.Zones.Add(z); b.Lights.Add(l); } catch { }
-                return b;
+                b.Keys = new HeroMap { Who = m }; return b;
             }
         }
         /// <summary>How far a switch of this type goes down.</summary>
@@ -214,6 +214,32 @@ namespace Hayen
         }
         static void Part(Line p, Pair g) { foreach (int k in new[] { g.A, g.B }) p.Ask(0x12, 0, 0, Key(k)); Settle.For(50); foreach (int k in new[] { g.A, g.B }) if (Job(p, k)[2] != 0) throw new Exception("설정 적용 확인 실패"); }
 
+        // ---- what the keys type: number, kind (0 keyboard, 13 Fn, others media, mouse, macro), modifier bits, second key, key ----
+        /// <summary>The normal layer for Windows. The Fn layers are left out: the sources disagree about which of the two the Fn key opens.</summary>
+        class HeroMap : KeyMap
+        {
+            public HeroKeys Who;
+            static int Code(byte[] b)
+            {
+                if (b[2] == 13) return Codes.Fn; if (b[2] != 0 || b[4] != 0) return Codes.Other; if (b[3] == 0) return b[5] == 0 ? 0 : Typed(b[5]) ? b[5] : Codes.Other; int bit = Array.IndexOf(Bits, b[3]); return b[5] == 0 && bit >= 0 ? 224 + bit : Codes.Other;
+            }
+            public override int[] Read(IBus bus, Device d, int layer, int cols) { var o = new int[cols]; using (var p = new Line(bus, d)) { Who.Same(p); foreach (var x in Rows(p, 0x83, 6, Who.ids.Where(k => k < cols))) o[x.Key] = Code(x.Value); } return o; }
+            public override int Get(IBus bus, Device d, int layer, int slot) { if (!Who.ids.Contains(slot)) throw new Exception("Invalid key"); using (var p = new Line(bus, d)) { Who.Same(p); return Code(Rows(p, 0x83, 6, new[] { slot })[slot]); } }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (!Typed(code)) throw new Exception("이 키보드에는 지정할 수 없는 키입니다.");
+                using (var p = new Line(bus, d))
+                {
+                    Who.Same(p); if ((p.Ask(0x82, 4, 0, new byte[0])[7] & 0x7F) != 0 && Job(p, slot)[2] != 0) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); // special jobs are kept apart from the keymap
+                    var was = Rows(p, 0x83, 6, new[] { slot }); var want = new Dictionary<int, byte[]> { { slot, Key(slot).Concat(code < 224 ? new byte[] { 0, 0, 0, (byte)code } : new byte[] { 0, Bits[code - 224], 0, 0 }).ToArray() } };
+                    try { HeroKeys.Put(p, 0x03, -1, want); } catch { Settle.For(200); try { HeroKeys.Put(p, 0x03, -1, was); } catch { } throw; }
+                }
+            }
+        }
+        internal static readonly byte[] Bits = { 1, 2, 4, 8, 16, 32, 64, 128 }; // left Ctrl, Shift, Alt, Win, then the right ones
+        /// <summary>Ordinary keys only. The keyboards use numbers in between for jobs of their own.</summary>
+        internal static bool Typed(int code) { return code >= 4 && code <= 164 || code >= 224 && code <= 231; }
+
         // ---- lighting: effect, 7 for its own colours, red, green, blue, brightness, speed ----
         class Glow : Zone
         {
@@ -262,11 +288,11 @@ namespace Hayen
         }
         static readonly Dictionary<byte, int> Sizes = new Dictionary<byte, int> { { 0x11, 56 }, { 0x12, 512 }, { 0x13, 16 }, { 0x17, 1024 } };
         static byte[] Get(IPipe p, Device d, byte cmd) { return Block(p, d, cmd, Sizes[cmd], null); }
-        /// <summary>Writes a table and checks the changed bytes. If one was not taken, the old table goes in again.</summary>
-        static void Put(IPipe p, Device d, byte cmd, byte[] was, byte[] want)
+        /// <summary>Writes a table and checks the changed bytes, or all of them. If one was not taken, the old table goes in again.</summary>
+        static void Put(IPipe p, Device d, byte cmd, byte[] was, byte[] want, bool whole = false)
         {
             if (was.SequenceEqual(want)) return;
-            try { Block(p, d, (byte)(cmd + 16), want.Length, want); var back = Get(p, d, cmd); for (int i = 0; i < want.Length; i++) if (want[i] != was[i] && back[i] != want[i]) throw new Exception("설정 적용 확인 실패"); }
+            try { Block(p, d, (byte)(cmd + 16), want.Length, want); var back = Get(p, d, cmd); for (int i = 0; i < want.Length; i++) if ((whole || want[i] != was[i]) && back[i] != want[i]) throw new Exception("설정 적용 확인 실패"); }
             catch { Settle.For(200); try { Block(p, d, (byte)(cmd + 16), was.Length, was); } catch { } throw; }
         }
 
@@ -294,7 +320,7 @@ namespace Hayen
             {
                 Check(p, d); var m = new AulaMiniKeys { Step = 10, RtStep = 10, MinAct = 100, MaxAct = 3800, MinRt = 20, MaxRt = 2000, MaxPairs = 20, Modes = new[] { Last, Neutral, First, Second }, Raw = new[] { 3, 4, 1, 2 }, ids = f.Keys.Select(Magnet.Id).ToArray() };
                 var b = new Board { Mag = m, State = m.Read(p, d) }; int r = Get(p, d, 0x11)[5]; if (r < 7) { b.Rate = Hz[r]; b.Rates = new[] { b.Rate, 1000, 2000, 4000, 8000 }.Distinct().OrderBy(x => x).ToArray(); b.SetRate = SetHz; }
-                var g = Get(p, d, 0x13); if (g[0] <= 20) { b.Zones.Add(new Glow()); b.Lights.Add(Glow.From(g)); } return b;
+                var g = Get(p, d, 0x13); if (g[0] <= 20) { b.Zones.Add(new Glow()); b.Lights.Add(Glow.From(g)); } b.Keys = new AulaMiniMap(); return b;
             }
         }
         static void Edit(IBus bus, Device d, byte cmd, Action<byte[]> change) { using (var p = bus.Open(d, true)) { Check(p, d); var was = Get(p, d, cmd); var want = (byte[])was.Clone(); change(want); Put(p, d, cmd, was, want); } }
@@ -340,6 +366,27 @@ namespace Hayen
             foreach (var g in want.Where(g => !there.Any(g.Same))) { if (!Plain(k, g.A) || !Plain(k, g.B)) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); foreach (int s in new[] { g.A, g.B }) new byte[] { 0x0B, (byte)Raw[g.Mode], (byte)Use[g.A], (byte)Use[g.B] }.CopyTo(k, s * 4); } return k;
         }
 
+        // ---- what the keys type: 2, modifier bits, key, 0. All 0: what it does from the factory ----
+        /// <summary>The main layer. In the Fn layer 0 also means the factory job, which nobody lists, so that layer is left out.</summary>
+        class AulaMiniMap : KeyMap
+        {
+            static int Code(byte[] k, int s)
+            {
+                int o = s * 4, m = k[o + 1], c = k[o + 2]; if (!Use.ContainsKey(s)) return 0; if (k[o] == 0 && m == 0 && c == 0 && k[o + 3] == 0) return Use[s]; if (k[o] != 2 || k[o + 3] != 0) return Codes.Other;
+                if (m == 0) return c == 0 ? 0 : HeroKeys.Typed(c) ? c : Codes.Other; int bit = Array.IndexOf(HeroKeys.Bits, (byte)m); return c == 0 && bit >= 0 ? 224 + bit : Codes.Other;
+            }
+            public override int[] Read(IBus bus, Device d, int layer, int cols) { using (var p = bus.Open(d, true)) { Check(p, d); var k = AulaMiniKeys.Get(p, d, 0x12); return Enumerable.Range(0, cols).Select(s => s < 128 ? Code(k, s) : 0).ToArray(); } }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (!Use.ContainsKey(slot)) throw new Exception("Invalid key"); if (!HeroKeys.Typed(code)) throw new Exception("이 키보드에는 지정할 수 없는 키입니다.");
+                using (var p = bus.Open(d, true))
+                {
+                    Check(p, d); var was = AulaMiniKeys.Get(p, d, 0x12); var want = (byte[])was.Clone(); (code == Use[slot] ? new byte[4] : code < 224 ? new byte[] { 2, 0, (byte)code, 0 } : new byte[] { 2, HeroKeys.Bits[code - 224], 0, 0 }).CopyTo(want, slot * 4);
+                    AulaMiniKeys.Put(p, d, 0x12, was, want, true);
+                }
+            }
+        }
+
         // ---- lighting: effect, red, green, blue, FF, second colour, own colours, brightness, speed, direction, 0, 0, AA, 55 ----
         class Glow : Zone
         {
@@ -353,13 +400,13 @@ namespace Hayen
         }
     }
 
-    /// <summary>Simulated HERO keyboard: Keys holds the three records of each key without their number, Jobs the special keys. Through the receiver it speaks in confirmed pieces.</summary>
+    /// <summary>Simulated HERO keyboard: Keys holds the three records of each key without their number, Jobs the special keys, Map what the keys type (normal, Fn). Through the receiver it speaks in confirmed pieces.</summary>
     public class SimHeroKeys : IFake
     {
-        public long Id = 0x120000000010; public int Unit = 5, Writes, Deaf = -1, Mute = -1, Drop; public byte Caps = 0x7F; public Dictionary<int, byte[]>[] Keys = new Dictionary<int, byte[]>[3]; public Dictionary<int, byte[]> Jobs = new Dictionary<int, byte[]>(); public byte[] Main = { 9, 7, 255, 0, 0, 12, 1 }, Side = { 1, 7, 0, 0, 0, 2, 1 }; public byte Rate = 6;
+        public long Id = 0x120000000010; public int Unit = 5, Writes, Deaf = -1, Mute = -1, Drop, Garble; public byte Caps = 0x7F; public Dictionary<int, byte[]>[] Keys = new Dictionary<int, byte[]>[3]; public Dictionary<int, byte[]>[] Map = { new Dictionary<int, byte[]>(), new Dictionary<int, byte[]>() }; public Dictionary<int, byte[]> Jobs = new Dictionary<int, byte[]>(); public byte[] Main = { 9, 7, 255, 0, 0, 12, 1 }, Side = { 1, 7, 0, 0, 0, 2, 1 }; public byte Rate = 6;
         public List<string> Log = new List<string>(), Bad = new List<string>(); readonly int product;
         public SimHeroKeys() : this(0x103E) { }
-        public SimHeroKeys(int product) { this.product = product; for (int i = 0; i < 3; i++) Keys[i] = new Dictionary<int, byte[]>(); for (int k = 1; k <= 104; k++) { Keys[0][k] = new byte[] { 0, 200, 0 }; Keys[1][k] = new byte[6]; Keys[2][k] = new byte[] { 0, 26, 0, 25, 0, 0 }; } }
+        public SimHeroKeys(int product) { this.product = product; for (int i = 0; i < 3; i++) Keys[i] = new Dictionary<int, byte[]>(); for (int k = 1; k <= 104; k++) { Keys[0][k] = new byte[] { 0, 200, 0 }; Keys[1][k] = new byte[6]; Keys[2][k] = new byte[] { 0, 26, 0, 25, 0, 0 }; int c = HeroKeys.Types[k - 1]; Map[0][k] = k == 72 ? new byte[] { 13, 0, 0, 0 } : c >= 224 ? new byte[] { 0, (byte)(1 << c - 224), 0, 0 } : new byte[] { 0, 0, 0, (byte)c }; Map[1][k] = new byte[] { 0, 0, 0, (byte)(k > 14 && k < 27 ? k + 43 : 0) }; } }
         bool Air { get { return product == 0x106C; } }
         public Device Device { get { return new Device { Path = "sim-hero-" + product, Name = "AULA Keyboard", Vendor = 0x372E, Product = product, Page = 0xFF60, Usage = 0x61, Input = Air ? 20 : 64, Output = Air ? 20 : 64 }; } }
         public IPipe Open() { return new P { s = this }; }
@@ -373,6 +420,8 @@ namespace Hayen
             if (cmd == 0x82) { if (what == 1) for (int i = 5; i >= 0; i--) o.Add((byte)(Id >> i * 8)); else { len = 0; if (what == 4) o.AddRange(new byte[] { 1, Caps }); else if (what == 6 || what == 8) o.Add((byte)Unit); else Bad.Add(line); } }
             else if ((cmd & 127) == 4 && (what == 1 || what == 6 || what == 0x17)) { var a = what == 1 ? Main : what == 6 ? Side : new[] { Rate }; if (put && n != a.Length) Bad.Add(line); if (take) { if (what == 1) { Main = data; if (data[0] == 19) Main[6] = 0; } else if (what == 6) Side = data; else Rate = data[0]; } o.AddRange(put ? data : what == 1 ? Main : what == 6 ? Side : new[] { Rate }); }
             else if (cmd == 0x93 || cmd == 0x99 || cmd == 0x96) { for (int i = 0; i < n; i += 2) { o.Add(data[i]); o.Add(data[i + 1]); byte[] v; o.AddRange(Keys[t].TryGetValue(key(i), out v) ? v : new byte[w]); } }
+            else if (cmd == 0x83 && what < 2 && n % 2 == 0) for (int i = 0; i < n; i += 2) { o.Add(data[i]); o.Add(data[i + 1]); o.AddRange(Map[what][key(i)]); }
+            else if (cmd == 0x03 && what < 2 && n > 0 && n % 6 == 0) { if (take) for (int i = 0; i < n; i += 6) { Map[what][key(i)] = data.Skip(i + 2).Take(4).ToArray(); if (Garble > 0) { Garble--; Map[what][key(i)][1] ^= 2; } } o.AddRange(data); }
             else if (cmd == 0x95) for (int i = 0; i < n; i += 2) { o.Add(data[i]); o.Add(data[i + 1]); o.Add(1); }
             else if (cmd == 0x13 || cmd == 0x19 || cmd == 0x16) { if (n % (w + 2) != 0) Bad.Add(line); if (take) for (int i = 0; i < n; i += w + 2) Keys[t][key(i)] = data.Skip(i + 2).Take(w).ToArray(); o.AddRange(data); }
             else if (cmd == 0x92) { if (n == 0) foreach (int k in Jobs.Keys.Take(28)) { o.Add(0); o.Add((byte)k); } else { byte[] j; if (Jobs.TryGetValue(key(0), out j)) { kind = j[0]; o.AddRange(j.Skip(1)); } else o.AddRange(data); } }
@@ -400,7 +449,7 @@ namespace Hayen
     /// <summary>Simulated MINI60 HE MAX: Mem holds its tables by reading command.</summary>
     public class SimAulaMiniKeys : IFake
     {
-        public Dictionary<int, byte[]> Mem = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>(), Bad = new List<string>(); public int Writes, Deaf = -1; public string Name = "MINI60HE MAX"; readonly int product;
+        public Dictionary<int, byte[]> Mem = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>(), Bad = new List<string>(); public int Writes, Deaf = -1, Garble; public string Name = "MINI60HE MAX"; readonly int product;
         public SimAulaMiniKeys() : this(0x80A1) { }
         public SimAulaMiniKeys(int product)
         {
@@ -418,7 +467,7 @@ namespace Hayen
             {
                 string line = BitConverter.ToString(m, 1); s.Log.Add(line); int size = s.Air ? 33 : 65, cmd = m[2], n = m[3], at = m[4] | m[5] << 8; bool put = cmd == 0x21 || cmd == 0x22 || cmd == 0x23 || cmd == 0x27; int key = put ? cmd - 16 : cmd;
                 if (m.Length != size || m[0] != 0 || m[1] != 0xAA || m[6] != 0 || m[8] != 0 || !s.Mem.ContainsKey(key) || n < 1 || n > size - 9 || at + n > s.Mem[key].Length || at % (size - 9) != 0 || (m[7] == 1) != (at + n == s.Mem[key].Length)) { s.Bad.Add(line); return; }
-                var note = new byte[size]; note[1] = 0xFA; q.Enqueue(note); var a = s.Mem[key]; if (put) { s.Writes++; if (at == 0) draft = new byte[a.Length]; Array.Copy(m, 9, draft, at, n); if (m[7] == 1 && s.Deaf != cmd) draft.CopyTo(a, 0); }
+                var note = new byte[size]; note[1] = 0xFA; q.Enqueue(note); var a = s.Mem[key]; if (put) { s.Writes++; if (at == 0) draft = new byte[a.Length]; Array.Copy(m, 9, draft, at, n); if (m[7] == 1 && s.Deaf != cmd) { draft.CopyTo(a, 0); if (s.Garble > 0) { s.Garble--; a[a.Length - 1] ^= 1; } } }
                 var r = new byte[size]; r[1] = 0x55; Array.Copy(m, 2, r, 2, 6); if (put) r[3] = 0; else Array.Copy(a, at, r, 9, n); q.Enqueue(r);
             }
         }

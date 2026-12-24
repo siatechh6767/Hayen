@@ -24,6 +24,9 @@ static class WuqueHallTests{
   f.Deaf=3*21+2;HallTests.Put(c,new[]{"W","S"},t=>{t.Act=2500;return t;});Ok("Wuque: a value that does not stick is noticed and undone",c.Bad&&Same(f.Ram,was)&&HallTests.At(c,"W").Act==600);f.Deaf=-1;c.ResetSwitches();
   f.RefuseSave=1;HallTests.Put(c,new[]{"W"},t=>{t.Act=2500;return t;});Ok("Wuque: failed saving restores memory and flash",c.Bad&&Same(f.Ram,was)&&Same(f.Flash,was));f.RefuseSave=0;c.ResetSwitches();
   f.Log.Clear();c.SetRate(1000).Wait();Ok("Wuque: rate frame matches the published one",sent().Length==1&&sent()[0].StartsWith("02-05-02-03-00")&&c.Board.Rate==1000&&!c.Bad);f.Bounce=true;c.SetRate(4000).Wait();Ok("Wuque: rate confirmed although its answer was lost",f.Rate==1&&c.Board.Rate==4000&&!c.Bad);
+  // remapping is not offered: the protocol's authors say key mapping is unfinished, and no source says what the layers mean
+  var plan=string.Join("|",c.Def.Keys.Select(k=>k.Col+":"+k.X+":"+k.Y));f.Now[2,2]=5;f.Now[3,1]=82;c.Scan().Wait();Ok("Wuque: keys changed elsewhere do not move the drawing",string.Join("|",c.Def.Keys.Select(k=>k.Col+":"+k.X+":"+k.Y))==plan);
+  Ok("Wuque: no remapping",!c.Board.Remap&&c.Board.Keys==null&&c.Layers==1);
   // other models and firmware
   foreach(int id in new[]{0x1B0A,0x1B09,0x75D4,0x75D2}){var g=new SimWuqueKeys(id);var e=HallTests.Make(g);every.Add(g.Log);bool safe=e.Def!=null&&e.Def.Safe;g.Log.Clear();e.MarkAll(new[]{HallTests.Key(e,"W")});e.EditTune(t=>{t.Act=900;return t;});e.ApplySwitches().Wait();bool still=g.Log.Count==0;e.Trust().Wait();e.ApplySwitches().Wait();Ok("Wuque: untested model asks first, then works "+id.ToString("X4"),!safe&&still&&g.Ram[w][1]==0x84&&g.Ram[w][2]==3&&!e.Bad);}
   var n=new SimWuqueKeys{Version=new byte[]{1,3,0,0}};var y=HallTests.Make(n);every.Add(n.Log);Ok("Wuque: other firmware asks first",y.Kb!=null&&!y.Def.Safe&&!y.Trusted);

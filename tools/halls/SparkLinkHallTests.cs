@@ -6,7 +6,7 @@ static class SparkLinkHallTests{
  static bool Same(Dictionary<int,int> a,Dictionary<int,int> b,params int[] but){return a.All(x=>but.Contains(x.Key>>8)||b[x.Key]==x.Value);}
  static bool Throws(Action a,string text){try{a();}catch(Exception e){return e.Message==text;}return false;}
  static void Drop(Core k){k.DropPair(k.MagDraft.Pairs[0]);k.ApplySwitches().Wait();}
- public static void Run(Action<string,bool> Ok){Wallhack(Ok);Aula(Ok,0x1901);Aula(Ok,0x1902);Epo(Ok);}
+ public static void Run(Action<string,bool> Ok){Wallhack(Ok);Aula(Ok,0x1901);Aula(Ok,0x1902);Epo(Ok);Map(Ok,0x0806);Map(Ok,0x1901);NoMap(Ok);EpoMap(Ok);}
 
  static void Wallhack(Action<string,bool> Ok){
   const string N="K-001: ";const int Q=20,W=26,E=8,S=22,A=4,D=7;var f=new SimSparkLinkKeys();var c=HallTests.Make(f);
@@ -40,7 +40,7 @@ static class SparkLinkHallTests{
   was=new Dictionary<int,int>(f.F);f.Deaf=Q;HallTests.Put(c,new[]{"Q","S"},t=>{t.Act=2000;return t;});Ok(N+"a key that does not take it: the other is put back",c.Bad&&Same(was,f.F));f.Deaf=-1;
   Ok(N+"nothing outside the known commands was ever sent",f.Bad.Count==0&&f.Log.All(x=>new[]{"01","2B","23","2C"}.Contains(x.Substring(4,2))));
   using(var k=new SparkLinkKeys.Link(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device)){w=f.Log.Count;Func<int,byte[],bool> no=(cmd,q)=>Throws(()=>k.Ask(cmd,r=>true,q),"Command not allowed");
-   Ok(N+"reset, save, loader, keymap, calibration cannot be sent",no(0,new byte[]{0x11,0xFF,0xFF})&&no(0,new byte[]{2,0xFF,0xFF})&&no(0,new byte[]{0x50,0,0xFF,0xFF})&&no(0x23,new byte[]{1,W,0,4,0})&&no(0x23,new byte[]{1,W,1,4,0})&&no(0x23,new byte[]{1,W,0x16,4,0})&&no(0x2B,new byte[]{1,0,1})&&no(0x2D,new byte[]{1,4,7,7,4})&&no(0x18,new byte[45])&&no(0x0F,new byte[]{1})&&f.Log.Count==w);}
+   Ok(N+"reset, save, loader, calibration, the Fn key, unknown assignments cannot be sent",no(0,new byte[]{0x11,0xFF,0xFF})&&no(0,new byte[]{2,0xFF,0xFF})&&no(0,new byte[]{0x50,0,0xFF,0xFF})&&no(0x23,new byte[]{1,1,0,4,0})&&no(0x23,new byte[]{1,1,1,4,0})&&no(0x23,new byte[]{1,W,0,0xFA,0})&&no(0x23,new byte[]{1,W,0,1,0xF0})&&no(0x23,new byte[]{1,W,2,4,0})&&no(0x23,new byte[]{1,W,0x16,4,0})&&no(0x2B,new byte[]{1,0,1})&&no(0x2D,new byte[]{1,4,7,7,4})&&no(0x18,new byte[45])&&no(0x0F,new byte[]{1})&&f.Log.Count==w);}
   // other firmware and products
   var g=new SimSparkLinkKeys{Firmware="App_V1.2.001000"};c=HallTests.Make(g);Ok(N+"other firmware asks first",c.Kb!=null&&!c.Def.Safe&&!c.Trusted);c.MarkAll(new[]{HallTests.Key(c,"W")});c.EditTune(t=>{t.Act=500;return t;});c.ApplySwitches().Wait();Ok(N+"nothing sent before that",g.Writes==0);c.Trust().Wait();c.ApplySwitches().Wait();Ok(N+"then works",g.F[W<<8|4]==500&&!c.Bad);
   c=HallTests.Make(new SimSparkLinkKeys(0x0999));Ok(N+"another Wallhack product, unverified",c.Kb!=null&&c.Def.Name=="Wallhack"&&!c.Def.Safe);
@@ -68,9 +68,66 @@ static class SparkLinkHallTests{
   HallTests.Light(c,l=>{l.Hue=85;return l;});lamp[43]=1;Ok(N+"a colour of the palette is picked, not painted over",f.Lamp.SequenceEqual(lamp)&&!c.Bad);HallTests.Light(c,l=>{l.Hue=30;return l;});Ok(N+"a new colour goes to the used place",f.Lamp[43]==1&&f.Lamp[9]==0&&f.Lamp[11]==255&&f.Lamp[12]==255&&f.Lamp.Take(9).SequenceEqual(lamp.Take(9)));
   HallTests.Light(c,l=>{l.Many=true;return l;});Ok(N+"many colours",f.Lamp[43]==7&&!c.Bad&&c.Board.Lights[0].Many);HallTests.Light(c,l=>{l.Effect=22;return l;});Ok(N+"off keeps the effect",(f.Lamp[37]&1)==0&&f.Lamp[37]==0xC0&&f.Lamp[39]==1&&c.Board.Zones[0].EffectName(c.Board.Lights[0].Effect)=="꺼짐"&&!c.Bad);HallTests.Light(c,l=>{l.Effect=0;l.Many=false;return l;});Ok(N+"plain colour, on again",f.Lamp[37]==0xC1&&f.Lamp[39]==0&&!c.Bad);
   lamp=(byte[])f.Lamp.Clone();f.DropLight=9;HallTests.Light(c,l=>{l.Bright=1;return l;});Ok(N+"light not taken is reported",c.Bad&&f.Lamp.SequenceEqual(lamp));f.DropLight=0;Ok(N+"nothing unknown was sent",f.Bad.Count==0);
-  using(var k=new SparkLinkKeys.Link(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device)){w=f.Log.Count;Func<int,byte[],bool> no=(cmd,q)=>Throws(()=>k.Ask(cmd,r=>true,q),"Command not allowed");Ok(N+"reset, profile, group fields cannot be sent",no(0,new byte[]{0x11,0xFF,0xFF})&&no(0,new byte[]{0x70,1,0xFF,0xFF})&&no(0x23,new byte[]{1,W,0xFE,0,0})&&no(0x23,new byte[]{1,W,0,4,0})&&no(0x29,new byte[]{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0})&&f.Log.Count==w);}
+  using(var k=new SparkLinkKeys.Link(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device)){w=f.Log.Count;Func<int,byte[],bool> no=(cmd,q)=>Throws(()=>k.Ask(cmd,r=>true,q),"Command not allowed");Ok(N+"reset, profile, group fields cannot be sent",no(0,new byte[]{0x11,0xFF,0xFF})&&no(0,new byte[]{0x70,1,0xFF,0xFF})&&no(0x23,new byte[]{1,W,0xFE,0,0})&&(!safe||no(0x23,new byte[]{1,W,0,4,0})&&no(0x23,new byte[]{1,W,1,4,0}))&&no(0x23,new byte[]{1,1,0,4,0})&&no(0x23,new byte[]{1,W,0,1,0xF0})&&no(0x29,new byte[]{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0})&&f.Log.Count==w);}
   var g=new SimSparkLinkKeys(product){Lo=8};c=HallTests.Make(g);Ok(N+"another protocol version is shown, not changed",c.Kb!=null&&c.Board.View&&!c.Def.Safe&&c.Board.Rates.Length==0&&c.Board.Zones.Count==0&&g.Writes==0);var want=c.MagBase.Copy();want.Tunes[0].Act=500;Ok(N+"nor by the driver itself",Throws(()=>c.Mag.Write(new SimBus{Keyboard=false,Mouse=false,Fake=g},g.Device,want,c.MagBase),"키보드 정보 응답 미확인")&&g.Writes==0);
   g=new SimSparkLinkKeys(product){Title="WIN 75 HE"};c=HallTests.Make(g);Ok(N+"another name gets no writes",c.Kb==null&&g.Writes==0&&g.Log.Count<=8&&c.Items[0].Url=="https://magnet.aulastar.com/");
+ }
+
+
+ // ---- assignments ----
+ static void Pick(Core c,string label,int layer=0){c.SetLayer(layer);c.Pick(c.Def.Keys.First(k=>k.Label==label));c.ReadKey().Wait();}
+ static void Set(Core c,string label,int code,int layer=0){Pick(c,label,layer);c.SetTarget(code);c.WriteKey().Wait();}
+ static string Shape(Core c){return string.Join(" ",c.Def.Keys.Select(k=>k.Col+":"+k.X+":"+k.Y+":"+k.W+":"+k.Label));}
+ static Dictionary<int,int> With(Dictionary<int,int> a,int at,int v){var b=new Dictionary<int,int>(a);b[at]=v;return b;}
+ static bool Equal(Dictionary<int,int> a,Dictionary<int,int> b){return a.Count==b.Count&&a.All(x=>b[x.Key]==x.Value);}
+
+ static void Map(Action<string,bool> Ok,int product){
+  bool aula=product==0x1901;string N=(aula?"AULA 1901":"K-001")+" keys: ";const int K=14,Q=20,W=26,S=22,A=4;var f=new SimSparkLinkKeys(product);var c=HallTests.Make(f);int saves=aula?1:0;
+  Ok(N+"two layers offered, connecting only reads",c.Board.Remap&&c.Layers==2&&c.Board.Keys is SparkLinkKeys.SparkLinkMap&&f.Writes==0&&f.Bad.Count==0&&!c.Def.Safe);Set(c,"K",58);Ok(N+"nothing sent before the owner allows it",f.Writes==0);c.Trust().Wait();
+  var was=new Dictionary<int,int>(f.F);string shape=Shape(c);f.Log.Clear();Set(c,"K",58);var sent=f.Log.Where(x=>x.Substring(4,2)=="23"&&x.Substring(8,2)=="01").ToArray();
+  Ok(N+"K to F1: "+(aula?"the padded frame, then the save order":"the published frame byte for byte, no save order"),sent.Length==1&&sent[0].StartsWith(aula?"5C3923ED010E003A00":"5C0523B9010E003A00")&&sent[0].Substring(18).All(x=>x=='0')&&f.Writes==1+saves&&f.Saves==saves);
+  Ok(N+"nothing else changed",Equal(f.F,With(was,K<<8,58))&&!c.Bad&&c.Current==58&&c.LabelOf(c.Selected)=="F1");
+  c.Scan().Wait();Ok(N+"the drawing stays after a rescan",Shape(c)==shape&&c.LabelOf(c.Def.Keys.First(k=>k.Label=="K"))=="F1");
+  HallTests.Put(c,new[]{"K"},t=>{t.Act=700;return t;});Ok(N+"switch settings still find the key",f.F[K<<8|4]==700&&Same(was,f.F,K)&&f.F[K<<8]==58&&!c.Bad);f.F=With(was,K<<8,58);c.Scan().Wait();
+  c.UndoKey().Wait();Ok(N+"undo",Equal(f.F,was)&&!c.Bad);Set(c,"K",224);Ok(N+"a modifier",Equal(f.F,With(was,K<<8,224))&&!c.Bad);c.UndoKey().Wait();Ok(N+"undo again",Equal(f.F,was)&&!c.Bad);
+  // second layer
+  was=new Dictionary<int,int>(f.F);Pick(c,"1",1);Ok(N+"the Fn layer is read",c.Current==58&&c.LabelOf(c.Selected)=="F1");Set(c,"1",76,1);Ok(N+"Fn layer: only that field",Equal(f.F,With(was,30<<8|1,76))&&!c.Bad);c.UndoKey().Wait();Ok(N+"Fn layer: undo",Equal(f.F,was));
+  int w=f.Writes;Set(c,"K",76,1);Ok(N+"a see-through place on the Fn layer is left alone",c.Current==1&&f.Writes==w);
+  // keys that are not to be changed
+  Set(c,"Fn",4);Ok(N+"the Fn key is never overwritten",c.Current==Codes.Fn&&f.Writes==w);Set(c,"Fn",4,1);Ok(N+"nor on its own layer",f.Writes==w);
+  f.F[1<<8]=4;Set(c,"Fn",5);Ok(N+"nor when it claims to be a plain key",f.Writes==w&&c.Board.Keys.Get(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device,0,1)==Codes.Fn);f.F[1<<8]=was[1<<8];
+  if(!aula){foreach(string l in new[]{"AP","RT","Light","Play"}){Set(c,l,4);Ok(N+"its own key "+l+" is not changed",c.Current==Codes.Other&&f.Writes==w&&c.LabelOf(c.Selected)==l);}}
+  foreach(int v in new[]{0x10E9,0xF108,0xF310,0xF001,3}){f.F[Q<<8]=v;Set(c,"Q",4);Ok(N+"assignment "+v.ToString("X")+" is not changed",!Codes.Basic(c.Current)&&f.Writes==w);}f.F[Q<<8]=Q;
+  foreach(int job in new[]{1,3,4,6,8,9}){f.F[Q<<8|8]=0x10|job;Set(c,"Q",4);Ok(N+"a key with advanced job "+job+" is not changed",c.Current==Codes.Other&&f.Writes==w);}f.F[Q<<8|8]=was[Q<<8|8];
+  // pairs address the same keys after a remap, and a paired key is refused
+  Set(c,"W",82);HallTests.Pair(c,"W","S",0);Ok(N+"a pair of a remapped key names its place",!c.Bad&&f.Rows[W][1]==W&&f.Rows[W][2]==S&&f.F[W<<8]==82&&c.MagBase.Pairs.Count==1&&f.F[82<<8|8]==was[82<<8|8]);w=f.Writes;Set(c,"W",4);Ok(N+"a paired key is refused",f.Writes==w&&c.Current==Codes.Other);Drop(c);Set(c,"W",W);Ok(N+"and free again without the pair",f.F[W<<8]==W&&!c.Bad);
+  // trouble
+  was=new Dictionary<int,int>(f.F);foreach(int layer in new[]{0,1}){f.FailAt=f.Writes+1;Set(c,"2",4,layer);Ok(N+"refused: old value, reported, layer "+layer,c.Bad&&Equal(f.F,was));f.FailAt=-1;f.Mute=f.Writes+1;Set(c,"2",4,layer);Ok(N+"unanswered: old value, reported, layer "+layer,c.Bad&&Equal(f.F,was));f.Mute=-1;f.Deaf=31;Set(c,"2",4,layer);Ok(N+"ignored: old value, reported, layer "+layer,c.Bad&&Equal(f.F,was));f.Deaf=-1;}
+  if(aula){f.NoSave=true;Set(c,"2",4);Ok(N+"save refused: old value, reported",c.Bad&&Equal(f.F,was));f.NoSave=false;}
+  // whole profile
+  c.SaveKeyboard().Wait();Set(c,"Q",4);Set(c,"A",Q);Set(c,"3",79,1);Ok(N+"three changes",f.F[Q<<8]==4&&f.F[A<<8]==Q&&f.F[32<<8|1]==79);c.RestoreKeyboard().Wait();Ok(N+"restore puts all back",Equal(f.F,was)&&!c.Bad&&f.Bad.Count==0);
+  // a keymap that cannot be read
+  var g=new SimSparkLinkKeys(product);foreach(int k in g.F.Keys.Where(k=>(k&255)==1).ToArray())g.F.Remove(k);c=HallTests.Make(g);Ok(N+"an unreadable keymap leaves the rest working",c.Kb!=null&&!c.Board.Remap&&c.Layers==1&&c.Mag!=null);HallTests.Put(c,new[]{"W"},t=>{t.Act=500;return t;});Ok(N+"and switches can be changed",g.F[W<<8|4]==500&&!c.Bad);
+ }
+ static void NoMap(Action<string,bool> Ok){
+  var f=new SimSparkLinkKeys(0x1902);var c=HallTests.Make(f);f.Log.Clear();Set(c,"K",58);Ok("AULA 1902 keys: not offered, because the app would not ask first and no source tried it",c.Kb!=null&&c.Def.Safe&&!c.Board.Remap&&c.Board.Keys==null&&c.Layers==1&&f.Writes==0);
+  c=HallTests.Make(new SimSparkLinkKeys(0x1901){Lo=8});Ok("AULA 1901 keys: not offered for another protocol version",c.Board.View&&!c.Board.Remap&&c.Board.Keys==null);
+ }
+ static void EpoMap(Action<string,bool> Ok){
+  const string N="G84 HE keys: ";const int Caps=3,W=14;var f=new SimSparkLinkEpoKeys();var c=HallTests.Make(f);Func<byte[][]> all=()=>f.Keys.Select(x=>(byte[])x.Clone()).ToArray();Func<byte[][],bool> same=x=>x.Select((p,i)=>p.SequenceEqual(f.Keys[i])).All(b=>b);
+  Ok(N+"base layer offered, connecting only reads",c.Board.Remap&&c.Layers==1&&f.Writes==0&&f.Bad.Count==0&&Has(f.Log,"840000000000007b")&&Has(f.Log,"8a01ff0000000075"));Ok(N+"every key says what the drawing says",c.Def.Keys.All(k=>k.Label=="Fn"||c.Board.Keys.Get(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device,0,k.Col)==f.Keys[1][k.Col*4+2])&&c.LabelOf(c.Def.Keys.First(k=>k.Label=="W"))=="W");
+  Set(c,"W",4);Ok(N+"nothing sent before the owner allows it",f.Writes==0);c.Trust().Wait();string shape=Shape(c);var was=all();f.Log.Clear();Set(c,"Caps",41);
+  Ok(N+"Caps to Esc: published write frame without its modifier",f.Log.Any(x=>x=="0A010300000100F000002900")&&f.Writes==1);was[1][Caps*4+2]=41;Ok(N+"one byte of the active profile, others untouched",same(was)&&!c.Bad&&c.Current==41);
+  c.Scan().Wait();Ok(N+"the drawing stays after a rescan",Shape(c)==shape&&c.LabelOf(c.Def.Keys.First(k=>k.Label=="Caps"))=="Esc");HallTests.Put(c,new[]{"Caps"},t=>{t.Act=900;return t;});Ok(N+"switch settings still find the key",f.T[0][Caps*2]==90&&!c.Bad);
+  Set(c,"Caps",224);Ok(N+"a modifier",f.Keys[1][Caps*4+1]==0&&f.Keys[1][Caps*4+2]==224&&!c.Bad);c.UndoKey().Wait();Ok(N+"undo",same(was)&&!c.Bad);
+  int w=f.Writes;Set(c,"Fn",4);Ok(N+"the Fn key is never overwritten",f.Writes==w&&c.Current==Codes.Fn);f.Keys[1][71*4]=f.Keys[1][71*4+1]=0;f.Keys[1][71*4+2]=4;Set(c,"Fn",5);Ok(N+"nor when it claims to be a plain key",f.Writes==w);Array.Copy(was[1],71*4,f.Keys[1],71*4,4);
+  foreach(string e in new[]{"00012900","00E00000","0300E900","01000100","0A000100","09000100","00E0E129","0000F000"}){SimSparkLinkKeys.Hex(e).CopyTo(f.Keys[1],W*4);Set(c,"W",4);Ok(N+"entry "+e+" is not changed",f.Writes==w&&c.Current==Codes.Other);}Array.Copy(was[1],W*4,f.Keys[1],W*4,4);
+  foreach(int job in new[]{2,3,4,5,7}){f.T[7][W]=(byte)(0x80|job);Set(c,"W",4);Ok(N+"a key with advanced job "+job+" is not changed",f.Writes==w&&c.Current==Codes.Other);}f.T[7][W]=0x80;Set(c,"W",82);Ok(N+"rapid trigger alone does not matter",f.Keys[1][W*4+2]==82&&f.T[7][W]==0x80&&!c.Bad);c.UndoKey().Wait();
+  c.Scan().Wait();HallTests.Pair(c,"A","D",0);w=f.Writes;Set(c,"A",5);Ok(N+"a paired key is refused",f.Writes==w);Drop(c);
+  f.FailAt=f.Writes+1;Set(c,"W",4);Ok(N+"refused: old value, reported",c.Bad&&same(was));f.FailAt=-1;f.Deaf=W;Set(c,"W",4);Ok(N+"ignored: old value, reported",c.Bad&&same(was));f.Deaf=-1;
+  c.SaveKeyboard().Wait();Set(c,"W",4);Set(c,"A",26);c.RestoreKeyboard().Wait();Ok(N+"restore puts all back",same(was)&&!c.Bad&&f.Bad.Count==0);
+  f=new SimSparkLinkEpoKeys{Profile=9};c=HallTests.Make(f);Ok(N+"an unreadable keymap leaves the rest working",c.Kb!=null&&!c.Board.Remap&&c.Mag!=null);HallTests.Put(c,new[]{"W"},t=>{t.Act=500;return t;});Ok(N+"and switches can be changed",f.T[0][W*2]==50&&!c.Bad);
+  using(var k=new SparkLinkEpoKeys.Link(new SimBus{Keyboard=false,Mouse=false,Fake=f},f.Device)){w=f.Log.Count;Func<byte[],bool> no=q=>Throws(()=>k.Send(q),"Command not allowed");Ok(N+"the Fn key, Fn layers, other levels and profile changes cannot be sent",no(new byte[]{0x0A,0,71,0,0,1,0,0,0,0,4,0})&&no(new byte[]{0x0A,0,14,0,0,1,1,0,0,0,4,0})&&no(new byte[]{0x0A,0,14,0,0,1,0,0,1,0,4,0})&&no(new byte[]{0x0A,4,14,0,0,1,0,0,0,0,4,0})&&no(new byte[]{0x10,0,0,14,0,0,0,0,0,0,82,0})&&no(new byte[]{4,2})&&f.Log.Count==w);}
  }
 
  static void Epo(Action<string,bool> Ok){

@@ -20,7 +20,7 @@ namespace Hayen
         }
         public static string Name(int c) { string s; return Names.TryGetValue(c, out s) ? s : c == 0 ? "없음" : c == 1 ? "투명" : c == Fn ? "Fn" : "고급 키"; }
         public static string Short(int c) { string s; return Names.TryGetValue(c, out s) ? s.Replace("Left ", "").Replace("Right ", "").Replace(" Lock", "") : c == 0 ? "" : c == 1 ? "▽" : c == Fn ? "Fn" : "···"; }
-        public const int Fn = 0x8601; // the Fn key of magnetic keyboards
+        public const int Other = 0x8600, Fn = 0x8601; // the Fn key of magnetic keyboards
         public static bool Basic(int c) { return c >= 4 && c <= 255; }
         public static int Step(int c, int by) { var k = Names.Keys.ToList(); return k[(k.IndexOf(c) + by + k.Count) % k.Count]; }
     }
@@ -184,7 +184,8 @@ namespace Hayen
             var o = Item.Other(g) ?? new Item { Id = dev.Id, Name = dev.Name }; o.Keyboard = true; o.Dev = dev; var hall = Hall.Of(dev); string link = hall != null ? hall.Url : o.Url;
             try
             {
-                var d = dev.IsFgg ? Fgg.Layout(bus, dev) : dev.IsDeer ? Deer.Layout(bus, dev) : hall.Layout(bus, dev); var extra = global::Hayen.Board.Of(bus, dev, d, 0); if (hall != null && extra.Mag == null && extra.Zones.Count == 0) throw new Hall.Elsewhere(d.Name, extra.Url); int n = extra.Remap ? 2 : 1; byte[] m = extra.Remap ? Keys.Map(bus, dev, d.Rows, d.Cols, n) : null;
+                var d = dev.IsFgg ? Fgg.Layout(bus, dev) : dev.IsDeer ? Deer.Layout(bus, dev) : hall.Layout(bus, dev); var extra = global::Hayen.Board.Of(bus, dev, d, 0); if (hall != null && extra.Mag == null && extra.Zones.Count == 0) throw new Hall.Elsewhere(d.Name, extra.Url); int n = extra.Keys != null ? extra.Keys.Layers : extra.Remap ? 2 : 1; byte[] m = null;
+                if (extra.Remap) try { m = Keys.Map(extra, bus, dev, d.Rows, d.Cols, n); } catch { if (extra.Keys == null) throw; extra.Keys = null; extra.Remap = false; } if (!extra.Remap && hall != null) n = 1; // keys that cannot be read are not offered; the rest still works
                 o.Name = d.Name; o.Def = d; o.View = extra.View && extra.Url != null; o.Url = o.View ? extra.Url : null; o.Ready = true; o.Status = "연결됨 · 마그네틱 키보드"; return new Found { Item = o, Use = () => Take(dev, d, m, n, o.Status, extra) };
             }
             catch (Hall.Elsewhere e) { o.Name = e.Name ?? o.Name; if (e.Url != "") o.Url = e.Url ?? link; o.Status = o.Url != null ? "감지됨 · 공식 웹에서 설정" : "장치 감지 · 지원하지 않는 모델이거나 응답 없음"; return new Found { Item = o }; }
@@ -225,25 +226,25 @@ namespace Hayen
         public void SetTarget(int c) { Target = c; Tell(); }
         public Task ReadKey()
         {
-            var d = Kb; var k = Selected; int l = Layer; if (d == null || k == null) return Task.FromResult(0);
+            var bd = Board; var d = Kb; var k = Selected; int l = Layer; if (d == null || k == null) return Task.FromResult(0);
             return Job(() =>
             {
-                int v = Keys.Get(bus, d, l, k.Row, k.Col);
-                return () => { if (Selected != k || Layer != l) return; Current = v; if (Codes.Basic(v)) Say("현재 장비 설정 읽기 완료"); else Say("고급 키코드는 공식 VIA에서만 변경하세요."); };
+                int v = Keys.Get(bd, bus, d, l, k.Row, k.Col);
+                return () => { if (Selected != k || Layer != l) return; Current = v; if (Codes.Basic(v)) Say("현재 장비 설정 읽기 완료"); else Say(bd.Keys != null ? "다른 기능이 지정된 키는 바꾸지 않습니다." : "고급 키코드는 공식 VIA에서만 변경하세요."); };
             });
         }
         public async Task WriteKey()
         {
-            var d = Kb; var k = Selected; int l = Layer, was = Current, to = Target; if (d == null || k == null || !Trusted || !Codes.Basic(was)) return; string label = LabelOf(k);
+            var bd = Board; var d = Kb; var k = Selected; int l = Layer, was = Current, to = Target; if (d == null || k == null || !Trusted || !Codes.Basic(was)) return; string label = LabelOf(k);
             if (!await Ask("키 변경", L.F("레이어 {0}의 {1} 키를 {2}(으)로 변경할까요?", l, label, Codes.Name(to)), "변경")) return;
             await Job(() =>
             {
-                int now; try { now = Keys.Get(bus, d, l, k.Row, k.Col); } catch { now = -1; }
+                int now; try { now = Keys.Get(bd, bus, d, l, k.Row, k.Col); } catch { now = -1; }
                 if (now != was) return () => { Current = -1; Say("현재 값이 변경되었습니다. 다시 읽으세요.", true); };
                 try { File.WriteAllText(Path.Combine(dir, "last-key-backup.txt"), string.Format("layer={0} row={1} col={2} old={3} new={4}", l, k.Row, k.Col, was, to)); }
                 catch { return () => Say("백업을 저장하지 못해 변경하지 않았습니다.", true); }
                 var u = new Undo { Layer = l, Row = k.Row, Col = k.Col, Old = was, New = to, Path = d.Path };
-                try { Keys.Set(bus, d, l, k.Row, k.Col, to); } catch (Exception e) { return () => { undo = u; Current = -1; Say(e.Message, true); }; }
+                try { Keys.Set(bd, bus, d, l, k.Row, k.Col, to); } catch (Exception e) { int left; try { left = Keys.Get(bd, bus, d, l, k.Row, k.Col); } catch { left = -1; } return () => { if (left != was) undo = u; Current = -1; Say(e.Message, true); }; } // nothing changed: the earlier undo step still holds
                 return () => { undo = u; Remember(l, k.Row, k.Col, to); if (Selected == k && Layer == l) Current = to; Say("장비에서 변경 값 확인 완료"); };
             });
         }
@@ -260,17 +261,17 @@ namespace Hayen
         }
         public Task UndoKey()
         {
-            var d = Kb; var u = undo; if (!CanUndo) return Task.FromResult(0);
+            var bd = Board; var d = Kb; var u = undo; if (!CanUndo) return Task.FromResult(0);
             return Job(() =>
             {
-                int now; try { now = Keys.Get(bus, d, u.Layer, u.Row, u.Col); } catch { now = -1; }
+                int now; try { now = Keys.Get(bd, bus, d, u.Layer, u.Row, u.Col); } catch { now = -1; }
                 if (now != u.New) return () => Say("현재 값 불일치 · 복구 중단", true);
-                Keys.Set(bus, d, u.Layer, u.Row, u.Col, u.Old);
+                Keys.Set(bd, bus, d, u.Layer, u.Row, u.Col, u.Old);
                 return () => { undo = null; Remember(u.Layer, u.Row, u.Col, u.Old); Current = -1; Say("직전 변경 복구 완료"); };
             });
         }
-        string BackupPath(Device d) { return Path.Combine(dir, string.Format("keyboard-{0:x4}-{1:x4}.json", d.Vendor, d.Product)); }
-        KeyboardBackup Dump(Device d, Definition f, int n) { return new KeyboardBackup { Vendor = d.Vendor, Product = d.Product, Rows = f.Rows, Cols = f.Cols, Layers = n, Keymap = Convert.ToBase64String(Keys.Map(bus, d, f.Rows, f.Cols, n)) }; }
+        string BackupPath(Device d) { return Path.Combine(dir, string.Format("keyboard-{0:x4}-{1:x4}{2}.json", d.Vendor, d.Product, d.IsHall && Def.Model != "" ? "-" + Def.Model : "")); }
+        KeyboardBackup Dump(Device d, Definition f, int n) { return new KeyboardBackup { Vendor = d.Vendor, Product = d.Product, Rows = f.Rows, Cols = f.Cols, Layers = n, Keymap = Convert.ToBase64String(Keys.Map(Board, bus, d, f.Rows, f.Cols, n)) }; }
         static string Json(object o) { return new JavaScriptSerializer { MaxJsonLength = 1 << 24 }.Serialize(o); }
         public Task SaveKeyboard()
         {
@@ -279,7 +280,7 @@ namespace Hayen
         }
         public async Task RestoreKeyboard()
         {
-            var d = Kb; var f = Def; int n = Layers; if (d == null || !Trusted) return; List<Edit> edits = null; KeyboardBackup live = null; int skipped = 0;
+            var bd = Board; var d = Kb; var f = Def; int n = Layers; if (d == null || !Trusted) return; List<Edit> edits = null; KeyboardBackup live = null; int skipped = 0;
             await Job(() =>
             {
                 string t; try { t = File.ReadAllText(BackupPath(d)); } catch { return () => Say("저장된 키보드 프로필 없음", true); }
@@ -302,7 +303,7 @@ namespace Hayen
                 for (int i = 0; i < edits.Count; i++)
                 {
                     int done = i; var e = edits[i];
-                    try { Keys.Set(bus, d, e.Layer, e.Row, e.Col, e.Code); } catch (Exception x) { return () => { Current = -1; Say(L.M("{0}개 복원 후 중단: {1}", done, x.Message), true); }; }
+                    try { Keys.Set(bd, bus, d, e.Layer, e.Row, e.Col, e.Code); } catch (Exception x) { return () => { Current = -1; Say(L.M("{0}개 복원 후 중단: {1}", done, x.Message), true); }; }
                 }
                 return () => { foreach (var e in edits) Remember(e.Layer, e.Row, e.Col, e.Code); Current = -1; undo = null; Say(L.M("기본 키 {0}개 복원 완료 · 고급 키 {1}개 제외", edits.Count, skipped)); };
             });

@@ -76,6 +76,8 @@ namespace Hayen
     public class Board
     {
         public Magnet Mag; public MagState State; public List<Zone> Zones = new List<Zone>(); public List<Light> Lights = new List<Light>(); public int[] Rates = new int[0]; public int Rate; public Action<IBus, Device, int> SetRate; public bool Remap = true;
+        /// <summary>How a keyboard with its own protocol stores its keys. Null: VIA or FGG, or no remapping.</summary>
+        public KeyMap Keys;
         /// <summary>Url: the maker's own page. View: values are shown, but only that page can change them.</summary>
         public string Url; public bool View;
         /// <summary>Changes read back correctly, but nobody has confirmed that they survive unplugging.</summary>
@@ -85,7 +87,7 @@ namespace Hayen
         /// <summary>Asks a keyboard what it can do. Only reading commands are sent, and a part that fails is left out.</summary>
         public static Board Of(IBus bus, Device d, Definition f, int via)
         {
-            if (d.IsFgg) return Fgg.Board(bus, d, f); if (d.IsDeer) return Deer.Board(bus, d, f); if (d.IsHall) { var h = Hall.Of(d); var x = h.Board(bus, d, f); x.Remap = false; x.Url = x.Url ?? h.Url; x.Fleeting |= !f.Safe; return x; }
+            if (d.IsFgg) return Fgg.Board(bus, d, f); if (d.IsDeer) return Deer.Board(bus, d, f); if (d.IsHall) { var h = Hall.Of(d); var x = h.Board(bus, d, f); x.Remap = x.Keys != null && !x.View; x.Url = x.Url ?? h.Url; x.Fleeting |= !f.Safe; return x; }
             var b = new Board();
             foreach (var z in ViaZone.Find(bus, d, f, via)) try { var l = z.Read(bus, d); b.Zones.Add(z); b.Lights.Add(l); } catch { }
             if (Keychron.Vendors.Contains(d.Vendor)) b.Url = "https://launcher.keychron.com/"; if (b.Url != null) Keychron.Extend(b, bus, d, f);
@@ -146,10 +148,31 @@ namespace Hayen
     }
 
     /// <summary>Keymap access, whichever language the keyboard speaks.</summary>
+    /// <summary>
+    /// Key assignments of a maker's own protocol. Codes are HID usages (4-255), 0 for nothing, 1 for "same as the layer below", Codes.Fn, and Codes.Other for every
+    /// job Hayen does not name. Slot is the number the drawing uses. Set changes one key, keeps every other byte, saves, reads back and puts the old bytes back on failure.
+    /// </summary>
+    public abstract class KeyMap
+    {
+        public int Layers = 1;
+        public abstract int[] Read(IBus bus, Device d, int layer, int cols); // one code per slot
+        public virtual int Get(IBus bus, Device d, int layer, int slot) { return Read(bus, d, layer, slot + 1)[slot]; }
+        protected abstract void Put(IBus bus, Device d, int layer, int slot, int code);
+        public void Set(IBus bus, Device d, int layer, int slot, int code)
+        {
+            if (!Codes.Basic(code)) throw new Exception("이 키보드에는 지정할 수 없는 키입니다."); if (layer < 0 || layer >= Layers || slot < 0) throw new Exception("Invalid key"); if (!Codes.Basic(Get(bus, d, layer, slot))) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); // Fn, macros and the like stay as they are
+            Put(bus, d, layer, slot, code); if (Get(bus, d, layer, slot) != code) throw new Exception("설정 적용 확인 실패");
+        }
+    }
+
     public static class Keys
     {
-        public static int Get(IBus b, Device d, int l, int r, int c) { return d.IsFgg ? Fgg.GetKey(b, d, l, c) : Via.Get(b, d, l, r, c); }
-        public static void Set(IBus b, Device d, int l, int r, int c, int code) { if (d.IsFgg) Fgg.SetKey(b, d, l, c, code); else Via.Set(b, d, l, r, c, code); }
-        public static byte[] Map(IBus b, Device d, int rows, int cols, int layers) { return d.IsFgg ? Fgg.Map(b, d, cols, layers) : Via.ReadMap(b, d, rows, cols, layers); }
+        public static int Get(Board x, IBus b, Device d, int l, int r, int c) { return x.Keys != null ? x.Keys.Get(b, d, l, c) : d.IsFgg ? Fgg.GetKey(b, d, l, c) : Via.Get(b, d, l, r, c); }
+        public static void Set(Board x, IBus b, Device d, int l, int r, int c, int code) { if (x.Keys != null) x.Keys.Set(b, d, l, c, code); else if (d.IsFgg) Fgg.SetKey(b, d, l, c, code); else Via.Set(b, d, l, r, c, code); }
+        public static byte[] Map(Board x, IBus b, Device d, int rows, int cols, int layers)
+        {
+            if (x.Keys == null) return d.IsFgg ? Fgg.Map(b, d, cols, layers) : Via.ReadMap(b, d, rows, cols, layers); var o = new byte[cols * layers * 2];
+            for (int l = 0; l < layers; l++) { var m = x.Keys.Read(b, d, l, cols); if (m.Length < cols) throw new Exception("키보드 정보 응답 미확인"); for (int s = 0; s < cols; s++) { o[(l * cols + s) * 2] = (byte)(m[s] >> 8); o[(l * cols + s) * 2 + 1] = (byte)m[s]; } } return o;
+        }
     }
 }

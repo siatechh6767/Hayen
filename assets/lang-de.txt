@@ -304,3 +304,4 @@ Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 �
 새 버전을 확인하지 못했습니다: {0}	Suche nach neuer Version fehlgeschlagen: {0}
 배터리 {0}%	Akku {0} %
 배터리 {0}% · 충전 중	Akku {0} % · lädt
+이 키보드에는 지정할 수 없는 키입니다.	Diese Taste lässt sich auf dieser Tastatur nicht zuweisen.

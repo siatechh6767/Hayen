@@ -38,7 +38,7 @@ Magnetic keyboards added in 0.22 (docs/KEYBOARDS.md). All of these were consulte
   https://github.com/PrimeBuild-pc/aula-win60he-tool (MIT): AULA WIN 60 HE MAX
   https://github.com/codeleux/Kaekey (GPL-3.0): AULA WIN 68 HE MAX, Epomaker G84 HE
   https://github.com/nadsuus/aula-hero-configurator (MIT): AULA HERO
-  https://github.com/ItzBrooksFTW/gauss (AGPL-3.0) and https://github.com/echtzeit-solutions/monsgeek-akko-linux (no licence stated): Akko, MonsGeek, Attack Shark
+  https://github.com/ItzBrooksFTW/gauss (AGPL-3.0) and https://github.com/echtzeit-solutions/monsgeek-akko-linux (no licence stated): Akko, MonsGeek, Attack Shark. The list of which switch number is which key on the Akko and MonsGeek models was taken from the data in Gauss and rewritten in Hayen's own form
   https://github.com/bobcodeemail/OpenKeyboard (MIT): SteelSeries, Attack Shark
   https://github.com/FujiwaraChoki/omni (MIT): SteelSeries Apex Pro TKL Gen 3, Wooting 60HE v2
   https://github.com/Ynnad242/hubless (MIT): Wooting 60HE

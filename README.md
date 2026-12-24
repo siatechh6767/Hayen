@@ -43,7 +43,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 | MAD 60 V2 등 FGG HUB 방식 마그네틱 키보드 | 키 변경, 입력 지점, 래피드 트리거, 데드존, SOCD, 조명, 폴링레이트 | 아직 (가상 장치로만 테스트) |
 | Keychron HE (펌웨어가 지원하는 모델) | 키 변경, 입력 지점, 래피드 트리거, SOCD, 조명, 폴링레이트 | 아직 (가상 장치로만 테스트) |
 | DrunkDeer A75·G75·G65·G60 계열 일부 | 입력 지점, 래피드 트리거, SOCD(마지막 입력 우선) | 아직 (가상 장치로만 테스트) |
-| Wallhack, Wooting, SteelSeries Apex Pro, MCHOSE, AULA, Akko, MonsGeek, Attack Shark, ATK, Redragon 등의 마그네틱 키보드: [전체 목록](docs/KEYBOARDS.md) | 입력 지점, 래피드 트리거, SOCD, 데드존, 조명, 폴링레이트 (모델에 따라 다름) | 아직 (가상 장치로만 테스트) |
+| Wallhack, Wooting, SteelSeries Apex Pro, MCHOSE, AULA, Akko, MonsGeek, Attack Shark, ATK, Redragon 등의 마그네틱 키보드: [전체 목록](docs/KEYBOARDS.md) | 입력 지점, 래피드 트리거, SOCD, 데드존, 조명, 폴링레이트, 일부 모델은 키 변경 (모델에 따라 다름) | 아직 (가상 장치로만 테스트) |
 | Attack Shark X3 | DPI, 폴링레이트, LOD, 센서 옵션 | 아직 |
 | ATK·VXE 마우스 (확인된 모델): MAD R+, A9 Ultimate, A9 Ultra Max 2.0, A9 Plus 3.0, VXE R1 Pro, R1 NK, R1 SE+ HyperCore | DPI, 폴링레이트(수신기에 따라 최대 8000 Hz), LOD, Motion Sync, Ripple, Angle Snap | 아직 (가상 장치로만 테스트) |
 | 그 밖의 구형 통신 방식 ATK·VXE 마우스: A9, F1, X1, Z1, U2, Y9 계열, VXE R1, V3, X3 등 | 위와 같음 ("변경 허용"을 누른 뒤) | 아직 (가상 장치로만 테스트) |
@@ -67,7 +67,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 - **"변경 허용"이 나오는 마우스:** 다른 공개 프로젝트에서도 변경이 확인되지 않은 모델입니다. 화면의 이름, DPI, 폴링레이트가 실제와 같은지 확인한 뒤 허용하세요.
 - **새 VIA 키보드:** 화면의 배열이 실제와 같은지 확인하고 "변경 허용"을 누르기 전까지는 보기 전용입니다.
 - **마그네틱 키보드:** 공개된 통신 자료로 만들었고 실물로는 아직 확인하지 못했습니다. 쓰기 전에 공식 프로그램에서 설정을 백업하세요. DrunkDeer는 대부분 현재 값을 읽을 수 없어서, 처음 적용하면 모든 키의 값이 화면의 값으로 바뀝니다.
-- **0.22에서 추가한 마그네틱 키보드:** Hayen으로는 실물에서 확인하지 못했습니다. 다른 공개 프로젝트가 실물에서 변경을 확인한 모델만 바로 바꿀 수 있고, 나머지는 "변경 허용"을 눌러야 합니다. 적용 뒤 "전원을 뺀 뒤에도 남는지는 확인되지 않았습니다"라고 나오면 키보드를 뽑았다 꽂아서 직접 확인해 주세요. 키 변경은 지원하지 않으니 "공식 설정 열기" 버튼을 이용하세요.
+- **0.22에서 추가한 마그네틱 키보드:** Hayen으로는 실물에서 확인하지 못했습니다. 다른 공개 프로젝트가 실물에서 변경을 확인한 모델만 바로 바꿀 수 있고, 나머지는 "변경 허용"을 눌러야 합니다. 적용 뒤 "전원을 뺀 뒤에도 남는지는 확인되지 않았습니다"라고 나오면 키보드를 뽑았다 꽂아서 직접 확인해 주세요. 키 변경은 0.25부터 [일부 모델](docs/KEYBOARDS.md)에서 됩니다. 나머지는 "공식 설정 열기" 버튼을 이용하세요.
 - **Wallhack K-001A:** K-001과 같은 USB 번호를 쓸 때만 인식됩니다. 이름은 K-001로 나옵니다.
 - **AULA HERO:** 참고한 자료마다 거리 단위가 달라서 화면의 mm 값이 실제와 다를 수 있습니다. 작은 변경부터 시험해 보세요.
 - **SOCD:** 일부 게임은 SOCD나 비슷한 기능을 금지합니다. 게임 규정을 먼저 확인하세요.
@@ -130,7 +130,7 @@ The exe is not signed, so Windows may show "Windows protected your PC". You can 
 | Magnetic keyboards using FGG HUB, such as MAD 60 V2 | Keys, actuation, rapid trigger, dead zone, SOCD, lighting, polling rate | Not yet (simulated only) |
 | Keychron HE, where the firmware allows it | Keys, actuation, rapid trigger, SOCD, lighting, polling rate | Not yet (simulated only) |
 | Some DrunkDeer A75, G75, G65 and G60 models | Actuation, rapid trigger, SOCD (last input wins) | Not yet (simulated only) |
-| Magnetic keyboards from Wallhack, Wooting, SteelSeries (Apex Pro), MCHOSE, AULA, Akko, MonsGeek, Attack Shark, ATK, Redragon and more: [full list](docs/KEYBOARDS.md) | Actuation, rapid trigger, SOCD, dead zones, lighting, polling rate, depending on model | Not yet (simulated only) |
+| Magnetic keyboards from Wallhack, Wooting, SteelSeries (Apex Pro), MCHOSE, AULA, Akko, MonsGeek, Attack Shark, ATK, Redragon and more: [full list](docs/KEYBOARDS.md) | Actuation, rapid trigger, SOCD, dead zones, lighting, polling rate, and keys on some, depending on model | Not yet (simulated only) |
 | Attack Shark X3 | DPI, polling rate, lift-off, sensor options | Not yet |
 | ATK and VXE mice, confirmed models: MAD R+, A9 Ultimate, A9 Ultra Max 2.0, A9 Plus 3.0, VXE R1 Pro, R1 NK, R1 SE+ HyperCore | DPI, polling rate (up to 8000 Hz, depending on the receiver), lift-off, Motion Sync, Ripple, Angle Snap | Not yet (simulated only) |
 | Other ATK and VXE mice with the older protocol: the A9, F1, X1, Z1, U2 and Y9 families, VXE R1, V3, X3 and more | Same, after you press "Allow Changes" | Not yet (simulated only) |
@@ -154,7 +154,7 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 - **Mice that ask you to "Allow Changes"** are models whose changes no public project has confirmed. Check that the name, DPI and polling rate on screen match first.
 - **New VIA keyboards** are view only until you confirm that the layout on screen matches yours.
 - **Magnetic keyboards** are supported from published protocol notes and have not been checked on real hardware. Back up your settings with the official software first. Most DrunkDeer models cannot report their settings, so the first Apply replaces the values of every key.
-- **Magnetic keyboards added in 0.22** have not been checked on real hardware with Hayen. Only models whose changes another public project confirmed can be changed right away; the rest ask you to "Allow Changes". If the app says a change is not confirmed to survive unplugging, please unplug the keyboard and check. Key remapping is not offered for them; use the official page button.
+- **Magnetic keyboards added in 0.22** have not been checked on real hardware with Hayen. Only models whose changes another public project confirmed can be changed right away; the rest ask you to "Allow Changes". If the app says a change is not confirmed to survive unplugging, please unplug the keyboard and check. Since 0.25 [some of them](docs/KEYBOARDS.md) can remap keys too; for the rest use the official page button.
 - **Wallhack K-001A** is recognised only if it uses the K-001's USB number, and is then shown as K-001.
 - **AULA HERO:** the sources disagree about the distance unit, so the mm values shown may be wrong. Try small changes first.
 - **SOCD:** some games ban SOCD and similar features. Check the rules first.

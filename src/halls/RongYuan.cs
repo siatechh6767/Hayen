@@ -45,7 +45,7 @@ namespace Hayen
         }
 
         // ---- transport ----
-        const int Slots = 128; static readonly byte[] Allowed = { 0x80, 0x83, 0x84, 0x85, 0x87, 0x89, 0x8A, 0x8F, 0xE5, 0xE6, 0x03, 0x07, 0x65 };
+        const int Slots = 128; static readonly byte[] Allowed = { 0x80, 0x83, 0x84, 0x85, 0x87, 0x89, 0x8A, 0x8F, 0xE5, 0xE6, 0x03, 0x07, 0x65, 0x0A };
         static void Send(IPipe p, params byte[] m)
         {
             if (Array.IndexOf(Allowed, m[0]) < 0) throw new Exception("Command not allowed");
@@ -68,15 +68,59 @@ namespace Hayen
         {
             using (var p = bus.Open(d, true))
             {
-                var i = Who(p); if (i == null) throw new Hall.Elsewhere(null, ""); bool old = i.Kind == 'Y'; int at = Ask(p, (byte)(old ? 0x85 : 0x84))[1]; if (old ? at > 15 : at > 3) throw Hall.Odd(); var use = new Dictionary<int, int>();
+                var i = Who(p); if (i == null) throw new Hall.Elsewhere(null, ""); bool old = i.Kind == 'Y'; int at = old ? Ask(p, 0x85)[1] : Profile(p); if (at > 15) throw Hall.Odd(); var use = new Dictionary<int, int>();
                 for (int n = 0; n < 8; n++)
                 {
                     var m = old ? Page(p, 0x89, (byte)(at / 4 * 4), (byte)n) : Page(p, 0x8A, (byte)at, 0xFF, (byte)n, 0);
                     for (int k = 0; k < 16; k++) { int o = k * 4; if (m[o] == 10 && m[o + 1] == 1 && m[o + 2] == 0 && m[o + 3] == 0) use[n * 16 + k] = Codes.Fn; else if (m[o] == 0 && m[o + 1] == 0 && m[o + 3] == 0 && Codes.Basic(m[o + 2])) use[n * 16 + k] = m[o + 2]; } // anything else is a knob, a media key or a macro
                 }
+                var own = Factory(i.Id); if (own != null && use.Keys.All(own.ContainsKey)) use = own.Where(x => x.Value != 255).ToDictionary(x => x.Key, x => x.Value); // where the keys really are, whatever they do now
                 var f = Definition.Standard(i.Name, d, Slots, use); f.Model = i.Id.ToString(); f.Safe = i.Id == 2704 && i.Version >> 8 == 5; return f; // changes were confirmed on this board with firmware 5.09
             }
         }
+        static int Profile(IPipe p) { int at = Ask(p, 0x84)[1]; if (at > 3) throw Hall.Odd(); return at; }
+        /// <summary>Which key sits at which number when the keyboard leaves the factory, or null when that is not known.
+        /// Two hexadecimal digits per number: 00 no key, 01 Fn, FF a knob or media key, which is not drawn.</summary>
+        static Dictionary<int, int> Factory(int id)
+        {
+            foreach (var row in Places) { int c = row.IndexOf('|'); if (!row.Substring(0, c).Split(' ').Contains(id.ToString())) continue; var o = new Dictionary<int, int>(); for (int n = 0; c + 1 + n * 2 < row.Length; n++) { int v = Convert.ToInt32(row.Substring(c + 1 + n * 2, 2), 16); if (v != 0) o[n] = v == 1 ? Codes.Fn : v; } return o; }
+            return null;
+        }
+        static readonly string[] Places = {
+            "2247 2679|29352B39E1E03A1E140400003B1F1A161DE33C2008071BE23D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3000E5504C2A31285251004A4B4E4D4FFFFFFF000000FFFF",
+            "2304 2305 2306 2381 2387 2464 2600 2785 3299 2299 4294|00292B39E1E0001E14040000001F1A161DE3002008071BE20021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36000027133337E6002D2F343801002E3000E565002A312800E4",
+            "2307 2352|00292B39E1E0001E14040000001F1A161DE3002008071BE20021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36E6002713333701002D2F343865002E3000E5E4002A3128",
+            "2453|29352B39E1E03A1E14041DE33B1F1A161BE23C20080706003D21150919003E22170A052C3F231C0B11004024180D100041250C0E36004226120F37004327133338E6442D2F34E501452E30000050002A31285251004C4A4B4E4FFFFFFF000000FFFFFF",
+            "2536|29352B39E1E03A1E140464003B1F1A161DE33C2008071BE23D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3032E5504C2A00285251004A4B4E4D4FFFFFFF000000FFFF",
+            "2683 2871|29352B39E1E03A1E140400003B1F1A161DE33C2008071BE23D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3000E5504C2A31285251004A4B4E4D4FFFFFFF",
+            "2721 3091 3099 3162 3163 3269 3270 3460 3463 2811 2743 2924 3815 3820|00292B39E1E0001E140400E3001F1A161DE2002008071B000021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36E6002713333701002D2F3438E4002E3000E550002A31285251004A4C4B4E4F",
+            "2782 3321 3322|29352B39E1E03A1E140464003B1F1A161DE33C2008071BE23D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3032E5504C2A31285251494A4B4E4D4F",
+            "2807 2819 2949 3129 3643 3800 4212 3300 3357 3951 3779|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3000E5504C2A31285251004A4B4E4D4FFFFFFF000000FFFF",
+            "2829 3131|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E64327133337E7442D2F343801452E3000E5E4FF2A3128005046494C484E51474A4D4B524F",
+            "2832 2836|00292B39E1E0001E140400E3001F1A161DE2002008071B000021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36000027133337E6002D2F343801002E3000E565002A312800E4",
+            "2839 3113 3401 3402|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36004327133337E6442D2F343801452E3000E550002A31285251004C4B4E4D4FFFFFFF000000FFFFFF",
+            "2845|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10E64226120F3601432713333750442D2F343851452E3000E54F4C2A312852624A535F5C59634D54605D5A004B55615E5B004E56570058",
+            "2872 2704|29352B39E1E03A1E140464003B1F1A161DE33C2008071BE23D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3032E5504C2A00285251004A4B4E4D4FFFFFFF",
+            "2874|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E64327133337E7442D2F343801452E3000E5E4002A3128005046494C485251474A4D4B4E4F",
+            "3052 4180|00292B39E1E0001E140400E3001F1A161DE2002008071B8B0021150906000022170A190000231C0B05000024180D112C00250C0E10000026120F368A002713333788002D2F3438E6002E30328701002A8928E5E4",
+            "3341 3378 3429|00292B39E1E0001E140464E3001F1A161DE2002008071B000021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36E6002713333701002D2F3438E4002E3032E550002A00285251004A4C4B4E4F",
+            "3397|292B39E1E0001E140400E3001F1A161DE2002008071B000021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36E6002713333701002D2F3438E4002E3000E550002A31285251004A4C4B4E4F",
+            "3424 3791 4088 3782|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E64327133337E7442D2F343801452E3000E5E4FF2A3128005046494C485251474A4D4B4E4F",
+            "3640|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B2C3D21150906E63E22170A19E73F231C0B05014024180D11E441250C0E10504226120F3651432713333747442D2F34384A452E3000E54DFF2A3128524B46494C484E4F",
+            "3813 3900|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333765442D2F343801452E3000E5E4FF2A3128005046494C485251474A4D4B4E4F",
+            "3906|00292B39E1E0001E14040000001F1A161DE3002008071BE20021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36000027133337E6002D2F343801002E3000E5E7002A312800E4",
+            "4158 3785 4211 3964 4060 4134 4466 4467|29352B39E1E03A1E140464E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3032E5504C2A00285251004A4B4E4D4FFFFFFF000000FFFF",
+            "4372 3722|00292B39E1E0001E14046400001F1A161DE3002008071BE20021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36000027133337E6002D2F343801002E3032E565002A002800E4",
+            "3187|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B8B3D21150906003E22170A19003F231C0B052C4024180D110041250C0E108A4226120F36884327133337E6442D2F343801452E303287E42A890028E55046494C485251474A4D4B4E4F",
+            "3827|29352B39E1E03A1E140464E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E64327133337E7442D2F343801452E3000E5E4FF2A3228005046494C485251474A4D4B4E4F",
+            "3842|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36004327133337E6442D2F343801452E3000E550002A31285251004C4A4B4E4FFFFFFF000000FFFFFF",
+            "4341|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333701442D2F3438E4452E3000E5504C2A31285251004A4B4E4D4FFFFFFF",
+            "3359|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B2C3D21150906E63E22170A19E73F231C0B05014024180D11E441250C0E10504226120F3651432713333747442D2F34384A452E3000E54DFF2A3128524B46494C484E4FFFFFFF000000FFFF",
+            "3773|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D11E641250C0E10E74226120F36014327133337E4442D2F343850452E3028E551462A31FF524F47494CFFFF53484A4DFF4B545863625B5A595E5D5C5761605F4E5655",
+            "3869|29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D11E641250C0E10654226120F36014327133337E4442D2F343850452E3028E551462A31FF524F47494CFFFF53484A4DFF4B545863625B5A595E5D5C5761605F4E5655",
+            "3956 4208|29352B39E1E0001E140400E33A1F1A161DE23B2008071B003C21150906003D22170A19003E231C0B052C3F24180D110040250C0E10004126120F36E6422713333701432D2F343800442E3000E550452A312852514C494B4E004F00535F5C5954605D5A6255615E5B63565758FFFFFF000000FFFFFF",
+            "3853|00292B39E1E0001E140400E3001F1A161DE2002008071B000021150906000022170A190000231C0B052C0024180D110000250C0E10000026120F36E6002713333701002D2F343865002E3000E5E4002A3128"
+        };
         /// <summary>Micrometres per count, or 0 when the sources leave it open.</summary>
         static int Unit(IPipe p, Info i)
         {
@@ -92,6 +136,7 @@ namespace Hayen
                 var m = new RongYuanKeys { info = i, ids = f.Keys.Select(Magnet.Id).ToArray(), Step = i.Unit == 1 ? 10 : i.Unit, MaxAct = i.Max, MaxRt = 2000, MaxDead = 1000, HasRelease = true, HasBottom = true }; m.RtStep = m.Step; m.MinRt = Math.Max(10, i.Unit); if (old) m.MaxPairs = 0; else { m.Modes = new[] { Last }; m.Raw = new[] { 0 }; }
                 var s = m.Read(p); var mid = s.Tunes.Select(t => t.Act).OrderBy(x => x).ElementAt(s.Tunes.Length / 2); if (mid < 50 || mid > i.Max + 200) return b; // the unit cannot be right
                 b.Mag = m; b.State = s; if (old) return b; b.View = false; // the older generation is shown only
+                var own = Factory(i.Id); if (own != null && (!f.Safe || i.Version == 0x509) && f.Keys.Count == own.Count(x => x.Value != 255) && f.Keys.All(k => own.ContainsKey(k.Col) && k.Label == Codes.Short(own[k.Col]))) b.Keys = new RongYuanMap { info = i }; // only when the drawing shows the real places
                 int hz = Ask(p, 0x83)[2]; if (hz <= 6) { b.Rate = 8000 >> hz; b.Rates = new[] { 125, 250, 500, 1000, 2000, 4000, 8000 }.Where(x => x <= Math.Max(i.Top, b.Rate)).ToArray(); b.SetRate = (u, x, v) => Rate(u, x, i, v); }
                 var z = new Glow(i); b.Zones.Add(z); b.Lights.Add(z.From(Ask(p, 0x87))); return b;
             }
@@ -151,6 +196,48 @@ namespace Hayen
         /// <summary>Storing takes a moment, so the answer may be old at first.</summary>
         bool Holds(IPipe p, int[][] goal) { for (int i = 0; i < 6; i++) { try { Same(p, info); var t = Load(p); if (!t.Where((x, s) => x != null && !x.SequenceEqual(goal[s])).Any()) return true; } catch { } Settle.For(250); } return false; }
 
+        // ---- keys ----
+        /// <summary>Four bytes per key: kind, then up to three keys pressed together. The Fn layer is another table whose layout the sources disagree about, so it is left alone.</summary>
+        class RongYuanMap : KeyMap
+        {
+            public Info info; const int Last = 125; // the keyboard does not check the number itself
+            static int Code(byte[] m, int o)
+            {
+                if (m[o] == 10 && m[o + 1] == 1 && m[o + 2] == 0 && m[o + 3] == 0) return Codes.Fn; if (m[o] != 0) return Codes.Other;
+                var k = new[] { m[o + 1], m[o + 2], m[o + 3] }.Where(x => x != 0).ToArray(); return k.Length == 0 ? 0 : k.Length == 1 && Codes.Basic(k[0]) ? k[0] : Codes.Other; // a single key may stand in any of the three places
+            }
+            /// <summary>A key with another job (several strokes, tap and hold, toggle, SOCD) uses its entry in its own way.</summary>
+            static int Code(byte[] m, int o, int job) { return (job & 127) != 0 ? Codes.Other : Code(m, o); }
+            static byte[] Part(IPipe p, int at, int n) { return Page(p, 0x8A, (byte)at, 0xFF, (byte)n, 0); }
+            static byte[] Table(IPipe p, int at) { return Enumerable.Range(0, 8).SelectMany(n => Part(p, at, n)).ToArray(); }
+            static byte[] Jobs(IPipe p, int n) { return Page(p, 0xE5, Kind, 1, (byte)n); }
+            public override int[] Read(IBus bus, Device d, int layer, int cols)
+            {
+                using (var p = bus.Open(d, true)) { Same(p, info); var m = Table(p, Profile(p)); var j = Jobs(p, 0).Concat(Jobs(p, 1)).ToArray(); return Enumerable.Range(0, Slots).Select(k => Code(m, k * 4, j[k])).ToArray(); }
+            }
+            public override int Get(IBus bus, Device d, int layer, int slot)
+            {
+                if (layer != 0 || slot < 0 || slot >= Slots) throw new Exception("Invalid key"); using (var p = bus.Open(d, true)) { Same(p, info); return Code(Part(p, Profile(p), slot / 16), slot % 16 * 4, Jobs(p, slot / 64)[slot % 64]); }
+            }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                if (layer != 0 || slot < 0 || slot > Last) throw new Exception("Invalid key");
+                using (var p = bus.Open(d, true))
+                {
+                    Same(p, info); int at = Profile(p), o = slot * 4; var had = Table(p, at); int was = Code(had, o, Jobs(p, slot / 64)[slot % 64]); if (!Codes.Basic(was)) throw new Exception("다른 기능이 지정된 키는 바꾸지 않습니다."); if (was == code) return;
+                    try { Enter(p, at, slot, 0, 0, (byte)code, 0); if (!Holds(p, at, slot, had, code)) throw new Exception("설정 적용 확인 실패"); }
+                    catch { try { Enter(p, at, slot, had[o], had[o + 1], had[o + 2], had[o + 3]); Holds(p, at, slot, had, was); } catch { } throw; }
+                }
+            }
+            /// <summary>Profile, key, length, "store for good", layer, then the entry. The maker's page leaves the length empty; the tests on the confirmed board filled it in.</summary>
+            void Enter(IPipe p, int at, int slot, byte a, byte b, byte c, byte e) { Send(p, 0x0A, (byte)at, (byte)slot, 0, (byte)(info.Id == 2704 ? 4 : 0), 1, 0, 0, a, b, c, e); Settle.For(350); }
+            /// <summary>The key has its new job and every other entry is as before. The answer may be old at first.</summary>
+            bool Holds(IPipe p, int at, int slot, byte[] had, int code)
+            {
+                for (int i = 0; i < 6; i++) { try { Same(p, info); var m = Table(p, at); if (Code(m, slot * 4) == code && !m.Where((x, n) => n / 4 != slot && x != had[n]).Any()) return true; } catch { } Settle.For(250); } return false;
+            }
+        }
+
         // ---- lighting ----
         class Glow : Zone
         {
@@ -181,14 +268,18 @@ namespace Hayen
     public class SimRongYuanKeys : IFake
     {
         public int Id, Version = 0x509, Radio, Precision = -1, Pid = 0x5030, Vid = 0x3151, Lag, RefuseAt = -1, IgnoreAt = -1, Writes, Commits; public byte Profile, Rate = 3; public bool Broken, Deaf;
-        public byte[] Light = { 4, 1, 3, 0x17, 255, 0, 0 }; public byte[] Map = new byte[512]; public Dictionary<int, byte[]> Tab = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>();
+        public byte[] Light = { 4, 1, 3, 0x17, 255, 0, 0 }; public readonly byte[][] Maps = Enumerable.Range(0, 16).Select(x => new byte[512]).ToArray(); public int KeyRefuseAt = -1, KeyIgnoreAt = -1, KeySpoilAt = -1, KeyWrites; public bool Front, Blind; // profile * 4 + layer; Front: a changed key comes back in the first place; Blind: the key table cannot be read
+        public byte[] Map { get { return Maps[Profile * 4]; } } public Dictionary<int, byte[]> Tab = new Dictionary<int, byte[]>(); public List<string> Log = new List<string>();
         // 75 % board, columns of six
         const string Board75 = "29352B39E1E03A1E140400E33B1F1A161DE23C2008071B003D21150906003E22170A19003F231C0B052C4024180D110041250C0E10004226120F36E6432713333700442D2F3438E4452E3000E5504C2A3128525100 4A4B4E4D4F";
         public SimRongYuanKeys() : this(2949) { Version = 0x408; Fill(200); }
         public SimRongYuanKeys(int id)
         {
             Id = id; var h = Board75.Replace(" ", ""); for (int i = 0; i < h.Length / 2; i++) Map[i * 4 + 2] = Convert.ToByte(h.Substring(i * 2, 2), 16); Map[65 * 4] = 10; Map[65 * 4 + 1] = 1; new byte[] { 3, 0, 0xE9, 0 }.CopyTo(Map, 90 * 4); new byte[] { 3, 0, 0xEA, 0 }.CopyTo(Map, 91 * 4); Fill(400);
+            for (int i = 1; i < 16; i++) if (i % 4 == 0) Map.CopyTo(Maps[i], 0); else for (int k = 0; k < 512; k++) Maps[i][k] = (byte)(i * 16 + k % 4); // other profiles start the same, other layers hold something recognisable
         }
+        /// The British board: an extra key beside the left Shift, # beside a tall Enter.
+        public SimRongYuanKeys Iso() { for (int i = 0; i < 16; i += 4) { Maps[i][10 * 4 + 2] = 100; Maps[i][17 * 4 + 2] = 0xE3; Maps[i][11 * 4 + 2] = 0; Maps[i][23 * 4 + 2] = 0xE2; Maps[i][75 * 4 + 2] = 0x32; Maps[i][80 * 4 + 2] = 0; } return this; }
         /// Every key: press at "act" counts, release the same, rapid trigger 1/4 of it.
         public void Fill(int act) { foreach (int s in new[] { 0, 1, 2, 3, 6 }) { Tab[s] = new byte[256]; int v = s < 2 ? act : s == 6 ? 0 : act / 4; for (int i = 0; i < 128; i++) { Tab[s][i * 2] = (byte)v; Tab[s][i * 2 + 1] = (byte)(v >> 8); } } Tab[7] = new byte[128]; Tab[9] = Enumerable.Repeat((byte)255, 128).ToArray(); }
         public Device Device { get { return new Device { Path = "sim-rongyuan", Name = "USB Gaming Keyboard", Vendor = Vid, Product = Pid, Page = 0xFFFF, Usage = 2, Feature = 65 }; } }
@@ -210,11 +301,14 @@ namespace Hayen
                     case 0x85: Answer(new byte[] { 0x85, (byte)(s.Profile * 4) }); return true;
                     case 0x87: Answer(new byte[] { 0x87 }.Concat(s.Light).ToArray()); return true;
                     case 0xE6: Answer(s.Precision < 0 ? new byte[] { 0xE6 } : new byte[] { 0xE6, 0xAA, (byte)s.Precision }); return true;
-                    case 0x8A: if (m[1] != s.Profile || m[2] != 255 || m[3] > 7 || m[4] != 0) return false; Answer(s.Map.Skip(m[3] * 64).Take(64).ToArray()); return true;
+                    case 0x8A: if (s.Blind || m[1] != s.Profile || m[2] != 255 || m[3] > 7 || m[4] != 0) return false; Answer(s.Map.Skip(m[3] * 64).Take(64).ToArray()); return true;
                     case 0x89: if (!old || m[1] != s.Profile * 4 || m[2] > 7) return false; Answer(s.Map.Skip(m[2] * 64).Take(64).ToArray()); return true;
                     case 0xE5: if (m[2] != 1 || !s.Tab.ContainsKey(m[1]) || m[3] * 64 >= s.Tab[m[1]].Length) return false; Answer(s.Tab[m[1]].Skip(m[3] * 64).Take(64).ToArray()); return true;
                     case 0x03: if (m[2] > 6) return false; if (!s.Broken) s.Rate = m[2]; return true;
                     case 0x07: if (!s.Broken) s.Light = m.Skip(1).Take(7).ToArray(); return true;
+                    case 0x0A:
+                        if (old || m[1] != s.Profile || m[2] > 125 || m[3] != 0 || m[4] != (s.Id == 2704 ? 4 : 0) || m[5] != 1 || m[6] > 3 || m.Skip(12).Any(x => x != 0)) return false; int w = s.KeyWrites++; if (w == s.KeyRefuseAt) return false; if (w == s.KeyIgnoreAt) return true;
+                        var e = m.Skip(8).Take(4).ToArray(); if (s.Front && e[0] == 0 && e[1] == 0) { e[1] = e[2]; e[2] = 0; } if (w == s.KeySpoilAt) e[2] ^= 1; e.CopyTo(s.Maps[m[1] * 4 + m[6]], m[2] * 4); return true;
                     case 0x65:
                         if (old || m[2] != 0 || m[3] > 127 || m[4] > 1 || !s.Tab.ContainsKey(m[1])) return false; int n = s.Writes++; if (n == s.RefuseAt) return false; if (m[4] == 1) s.Commits++; if (n == s.IgnoreAt || s.Broken) return true;
                         if (s.Tab[m[1]].Length == 256) Array.Copy(m, 8, s.Tab[m[1]], m[3] * 2, 2); else s.Tab[m[1]][m[3]] = m[8]; return true;

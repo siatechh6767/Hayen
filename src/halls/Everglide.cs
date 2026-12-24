@@ -29,16 +29,16 @@ namespace Hayen
         {
             switch (q[0] << 8 | q[1])
             {
-                case 0x0102: return q.Length == 2; case 0x0208: case 0x020C: return q[2] == 0; case 0x0202: return q.Length == 3 && (q[2] == 2 || q[2] == 3 || q[2] == 5); case 0x0205: return q[2] < 2 || q[2] == 2 && q.Length == 4 && q[3] <= 5;
-                case 0x0303: case 0x0306: case 0x0401: case 0x0501: case 0x0601: return true; case 0x0402: return q.Length == 27 && Key(q, 2); case 0x0502: return q.Length == 10 && q[2] < 2 && q[3] == 0; case 0x0602: return Key(q, 2) && (q.Length == 5 && q[4] == 0 || q.Length == 14 && q[4] == 6 && Key(q, 5)); default: return false;
+                case 0x0102: return q.Length == 2; case 0x0208: case 0x020C: return q[2] == 0; case 0x0202: return q.Length == 3 && q[2] >= 2 && q[2] <= 5; case 0x0205: return q[2] < 2 || q[2] == 2 && q.Length == 4 && q[3] <= 5;
+                case 0x0301: return q.Length == 4 && q[2] < 2 && q[3] >= 1 && q[3] <= 5; case 0x0304: return q.Length == 7 && q[2] < 2 && Key(q, 3) && Codes.Basic(U16(q, 5)); case 0x0303: case 0x0306: case 0x0401: case 0x0501: case 0x0601: return true; case 0x0402: return q.Length == 27 && Key(q, 2); case 0x0502: return q.Length == 10 && q[2] < 2 && q[3] == 0; case 0x0602: return Key(q, 2) && (q.Length == 5 && q[4] == 0 || q.Length == 14 && q[4] == 6 && Key(q, 5)); default: return false;
             }
         }
         static bool Key(byte[] q, int i) { return q[i] >= 1 && q[i] <= 5 && q[i + 1] < Wide; }
         static byte[] Trade(IPipe p, Device d, int ms, params byte[] q)
         {
             if (!Allowed(q)) throw new Exception("Command not allowed"); var s = new byte[d.Output]; q.CopyTo(s, 1); p.Write(s);
-            bool echo = q[0] == 3 && q[1] == 3 || q[0] >= 4 && q[1] == 1; // these replies name the key or area they are about
-            return Hall.Wait(p, d.Input, ms, r => r[1] == q[0] && r[2] == q[1] && (!echo || r[3] == q[2] && r[4] == q[3])).Skip(1).ToArray();
+            bool echo = q[0] == 3 && (q[1] == 1 || q[1] == 3) || q[0] >= 4 && q[1] == 1; // these replies name the key or area they are about
+            return Hall.Wait(p, d.Input, ms, r => r[1] == q[0] && r[2] == q[1] && (!echo || r[3] == q[2] && r[4] == q[3] && (q[0] != 3 || q[1] != 3 || r[5] == q[4]))).Skip(1).ToArray();
         }
         static byte[] Ask(IPipe p, Device d, params byte[] q) { return Trade(p, d, 1500, q); }
         static void Save(IPipe p, Device d, byte group) { Ask(p, d, 2, 2, group); }
@@ -72,7 +72,7 @@ namespace Hayen
                 var m = new GlideKeys { ids = f.Keys.Select(Magnet.Id).ToArray(), Step = step, RtStep = step, HasTop = true, HasBottom = true, Modes = new[] { Last, First, Second, Neutral }, Raw = new[] { 0, 1, 2, 3 } };
                 var all = m.ids.Select(k => m.Record(p, d, k)).ToArray(); int deep = all.Min(r => U16(r, 23)); if (deep < 1000 || deep > 5000) throw Hall.Odd(); // the switch with the shortest travel sets the limit
                 m.MinAct = m.MinRt = (99 + step) / step * step; m.MaxAct = Math.Min(deep, 4000) / step * step; m.MaxRt = Math.Min(m.MaxAct, 2000 / step * step); m.MaxDead = Math.Min(1000, deep / 2) / step * step; // below 0.1 mm the firmware may pick its own value
-                var b = new Board { Mag = m, State = m.State(all, m.Pairs(p, d)) };
+                var b = new Board { Mag = m, State = m.State(all, m.Pairs(p, d)), Keys = new GlideMap { Layers = 2 } };
                 try { var l = Ask(p, d, 2, 5, 0); var now = Ask(p, d, 2, 5, 1)[3]; var v = l.Skip(4).Take(Math.Min((int)l[3], 6)).Where(x => x <= 5).ToArray(); if (v.Contains(now)) { b.Rates = v.Select(x => 8000 >> x).OrderBy(x => x).ToArray(); b.Rate = 8000 >> now; b.SetRate = Rate; } } catch { }
                 try { var a = Ask(p, d, 2, 8, 0); for (byte i = 0; i < Math.Min((int)a[3], 2); i++) { if (a[4 + i * 4] != i || a[5 + i * 4] == 0) break; var z = new Glow(i, a[5 + i * 4]); var l = z.Read(p, d); b.Zones.Add(z); b.Lights.Add(l); } } catch { }
                 return b;
@@ -165,6 +165,43 @@ namespace Hayen
             var r = Record(p, d, k); if (r.Skip(4).Take(15).SequenceEqual(was.Skip(4).Take(15))) return; var w = (byte[])r.Clone(); Array.Copy(was, 4, w, 4, 15); Put(p, d, w); if (!Record(p, d, k).Take(27).SequenceEqual(w.Take(27))) throw new Exception("설정 적용 확인 실패");
         }
 
+        // ---- key assignments ----
+        /// <summary>Main and Fn1 layer of the active profile, one 16-bit code per key. 1 falls through to the layer below, 0xF101 to 0xF103 hold a layer, everything else above 255 is some special job.</summary>
+        class GlideMap : KeyMap
+        {
+            const string Taken = "다른 기능이 지정된 키는 바꾸지 않습니다.";
+            static bool Holds(int c) { return c >= 0xF101 && c <= 0xF103; }
+            static int Name(int c) { return c < 2 || Codes.Basic(c) ? c : Holds(c) ? Codes.Fn : Codes.Other; }
+            static int One(IPipe p, Device d, int layer, int slot) { return U16(Ask(p, d, 3, 3, (byte)layer, Row(slot), Col(slot)), 5); }
+            static void Send(IPipe p, Device d, int layer, int slot, int code) { Ask(p, d, 3, 4, (byte)layer, Row(slot), Col(slot), (byte)code, (byte)(code >> 8)); }
+            public override int[] Read(IBus bus, Device d, int layer, int cols)
+            {
+                var o = new int[Math.Max(cols, 6 * Wide)];
+                using (var p = bus.Open(d, true)) { Check(p, d); for (int row = 1; row <= 5; row++) { var r = Ask(p, d, 3, 1, (byte)layer, (byte)row); for (int c = 0; c < Wide; c++) o[row * Wide + c] = Name(U16(r, 4 + c * 2)); } } return o;
+            }
+            public override int Get(IBus bus, Device d, int layer, int slot) { using (var p = bus.Open(d, true)) { Check(p, d); return Name(One(p, d, layer, slot)); } }
+            /// <summary>Special functions hold copies of key codes, so a key that has one, or that another key's one names as partner, is left alone.</summary>
+            static bool Busy(IPipe p, Device d, int slot)
+            {
+                for (int row = 1; row <= 5; row++) foreach (var x in Rows[row - 1].Split(' '))
+                    {
+                        int k = row * Wide + int.Parse(x.Split(':')[0]); var r = Ask(p, d, 6, 1, Row(k), Col(k), 0); if (k == slot ? r[4] != 0 : (r[4] == 6 || r[4] == 7) && r[5] == Row(slot) && r[6] == Col(slot)) return true;
+                    }
+                return false;
+            }
+            protected override void Put(IBus bus, Device d, int layer, int slot, int code)
+            {
+                using (var p = bus.Open(d, true))
+                {
+                    Check(p, d); int old = One(p, d, layer, slot); if (!Codes.Basic(old)) throw new Exception(Taken); if (old == code) return;
+                    if (layer > 0 && Holds(One(p, d, 0, slot))) throw new Exception("키보드가 잠근 키입니다."); // above a layer key only "same as below" may stand, or the layer may never let go
+                    if (Busy(p, d, slot)) throw new Exception(Taken);
+                    try { Send(p, d, layer, slot, code); if (One(p, d, layer, slot) != code) throw new Exception("설정 적용 확인 실패"); Save(p, d, 4); }
+                    catch { try { Send(p, d, layer, slot, old); } catch { } try { Save(p, d, 4); } catch { } throw; }
+                }
+            }
+        }
+
         // ---- lighting ----
         class Glow : Zone
         {
@@ -195,14 +232,15 @@ namespace Hayen
     /// <summary>Simulated AE64: Perf and Adv hold the bytes after row and column, by row * 100 + column.</summary>
     public class SimGlideKeys : IFake
     {
-        public Device Dev; public List<string> Log = new List<string>(), Saved = new List<string>(); public Dictionary<int, byte[]> Perf = new Dictionary<int, byte[]>(), Adv = new Dictionary<int, byte[]>(); public Dictionary<int, int> Map = new Dictionary<int, int>();
-        public byte[][] Lamp = { new byte[] { 3, 1, 80, 50, 0, 2 }, new byte[] { 1, 0, 80, 50, 0, 0 } }; public byte Rate, Mode, BoardId, Precision = 1; public int Bad, FailPerf = -1, FailAdv = -1; public bool Forget, DropRate; int perfs, advs;
+        public Device Dev; public List<string> Log = new List<string>(), Saved = new List<string>(); public Dictionary<int, byte[]> Perf = new Dictionary<int, byte[]>(), Adv = new Dictionary<int, byte[]>(); public Dictionary<int, int> Map = new Dictionary<int, int>(); public Dictionary<int, int>[] Now = new Dictionary<int, int>[4]; // factory keys, and the present ones of each layer
+        public byte[][] Lamp = { new byte[] { 3, 1, 80, 50, 0, 2 }, new byte[] { 1, 0, 80, 50, 0, 0 } }; public byte Rate, Mode, BoardId, Precision = 1; public int Bad, FailPerf = -1, FailAdv = -1, FailKey = -1, FailSave = -1; public bool Forget, DropRate, DeafKey, NoMap; int perfs, advs, keys, saves;
         public SimGlideKeys() : this(0x300D) { }
         public SimGlideKeys(int product)
         {
             Dev = new Device { Path = "sim-ae64", Name = "AE64", Vendor = 0x1CA6, Product = product, Page = 0xFFB0, Usage = 1, Input = 65, Output = 65 }; BoardId = (byte)product; if (product == 0x300A) Precision = 10;
             string[] rows = { "29 1e 1f 20 21 22 23 24 25 26 27 2d 2e 2a", "2b 14 1a 08 15 17 1c 18 0c 12 13 2f 30 31", "39 04 16 07 09 0a 0b 0d 0e 0f 33 34 00 28", "e1 00 1d 1b 06 19 05 11 10 36 37 38 e5 52 4c", "e0 e3 e2 0 0 0 2c 0 0 e6 f101 0 50 51 4f" };
             for (int r = 0; r < 5; r++) { var c = rows[r].Split(' '); for (int i = 0; i < c.Length; i++) { int v = Convert.ToInt32(c[i], 16); if (v == 0) continue; int k = (r + 1) * 100 + i; Map[k] = v; Adv[k] = new byte[] { 0 }; Perf[k] = new byte[] { 1, 0xD0, 7, 0xD0, 7, 0xE8, 3, 0x20, 3, 0x2C, 1, 100, 0, 100, 0, 0, 1, 0x90, 0x30, 0xEE, 0x0C, 0x14, 0x50 }; } }
+            for (int l = 0; l < 4; l++) Now[l] = Map.ToDictionary(x => x.Key, x => l == 0 ? x.Value : l == 1 && x.Key > 100 && x.Key < 113 ? x.Key - 43 : l == 1 && x.Key == 201 ? 0xF300 : 1); // Fn1: F1 to F12 on the number row
         }
         public Device Device { get { return Dev; } }
         public IPipe Open() { return new P { s = this }; }
@@ -218,8 +256,9 @@ namespace Hayen
                 switch (cmd)
                 {
                     case 0x0102: Say(h(2), new byte[] { 1, 0, 0, 0x30, 0, s.BoardId, 0, 0, 4, 0, 1, 0, 0, 0, s.Mode, 0x36 }); return; case 0x020C: Say(h(3), s.Precision); return; case 0x0208: Say(h(3), 2, 0, (byte)(s.BoardId == 0x0A ? 20 : 19), 6, 15, 1, 5, 1, 38); return;
-                    case 0x0202: s.Saved.Add(m[2].ToString()); Say(h(3)); return; case 0x0205: if (m[2] == 0) Say(h(3), 6, 0, 1, 2, 3, 4, 5); else if (m[2] == 1) Say(h(3), s.Rate); else { s.Rate = m[3]; if (!s.DropRate) Say(h(4)); } return;
-                    case 0x0306: Say(h(4), Enumerable.Range(0, 30).SelectMany(c => { int v; s.Map.TryGetValue(m[3] * 100 + c, out v); return new[] { (byte)v, (byte)(v >> 8) }; }).ToArray()); return; case 0x0303: { int v = s.Map[m[3] * 100 + m[4]]; Say(h(5), (byte)v, (byte)(v >> 8)); return; }
+                    case 0x0202: if (m[2] == 4 && s.saves++ == s.FailSave) return; s.Saved.Add(m[2].ToString()); Say(h(3)); return; case 0x0205: if (m[2] == 0) Say(h(3), 6, 0, 1, 2, 3, 4, 5); else if (m[2] == 1) Say(h(3), s.Rate); else { s.Rate = m[3]; if (!s.DropRate) Say(h(4)); } return;
+                    case 0x0301: case 0x0306: if (cmd == 0x0301 && s.NoMap) break; Say(h(4), Enumerable.Range(0, 30).SelectMany(c => { int v; (cmd == 0x0306 ? s.Map : s.Now[m[2]]).TryGetValue(m[3] * 100 + c, out v); return new[] { (byte)v, (byte)(v >> 8) }; }).ToArray()); return; case 0x0303: { int v = s.Now[m[2]][m[3] * 100 + m[4]]; Say(new byte[] { 3, 3, m[2], m[3], 99, 9, 0 }); Say(h(5), (byte)v, (byte)(v >> 8)); return; }
+                    case 0x0304: if (s.keys++ == s.FailKey) return; if (!s.DeafKey) s.Now[m[2]][m[3] * 100 + m[4]] = m[5] | m[6] << 8; Say(m); return;
                     case 0x0401: Say(h(4), s.Perf[k]); return; case 0x0601: Say(h(4), s.Adv[k]); return; case 0x0501: Say(h(4), s.Lamp[m[2]]); return;
                     case 0x0402: if (s.perfs++ == s.FailPerf) return; if (!s.Forget) { var v = m.Skip(4).Take(23).ToArray(); v[3] = v[1]; v[4] = v[2]; s.Perf[k] = v; } Say(m); return;
                     case 0x0602: if (s.advs++ == s.FailAdv) return; s.Adv[k] = m[4] == 0 ? new byte[] { 0 } : m.Skip(4).Take(10).ToArray(); new byte[] { 0, 0xB0, 4, 0xB0, 4 }.CopyTo(s.Perf[k], 0); Say(m); return; // changing the special function resets the depths
