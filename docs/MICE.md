@@ -1,4 +1,4 @@
-## Hayen 0.27 마우스 목록 / Mouse list
+## Hayen 0.28 마우스 목록 / Mouse list
 
 WLMouse Beast X와 G-Wolves Fenrir는 사용자가 실제 마우스에서 DPI 변경과 저장을 확인했습니다. 나머지는 모두 가상 장치로만 테스트했습니다. 별표(*)는 참고한 공개 프로젝트에서 변경이 확인된 모델이라 바로 바꿀 수 있고, 나머지는 "변경 허용"을 누른 뒤 바꿀 수 있습니다.
 A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves Fenrir. All others are simulated only. A star (*) marks models whose changes were confirmed by the public project consulted; the others ask you to press "Allow Changes" first.

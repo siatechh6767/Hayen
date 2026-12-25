@@ -58,6 +58,8 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ### 알아두세요
 
+- **백그라운드 실행 (0.28):** 설정에서 "백그라운드에서 계속 실행"을 켜면 창을 닫아도 작업 표시줄 오른쪽 아이콘으로 남습니다. 아이콘을 누르면 창이 열리고, 마우스 오른쪽 버튼으로 종료합니다. 배터리를 알려 주는 마우스는 아이콘에 잔량도 나옵니다. 창이 없을 때는 장치를 30초마다만 확인합니다.
+- **Windows 시작 시 자동 실행 (0.28):** 켜면 로그인할 때 창 없이 아이콘으로 시작합니다. 현재 사용자의 Windows 시작 프로그램 목록에 Hayen 한 줄만 추가하고, 끄면 지웁니다. 두 기능 모두 처음에는 꺼져 있습니다. `Hayen.exe`를 지우기 전에는 이 기능을 먼저 꺼 주세요.
 - **고급 설정 (0.27):** 마우스 화면의 "고급"에서 센서 성능 모드, 슬램 클릭 방지, 디바운스, 절전 시간, 센서 각도 등을 바꿉니다. 마우스가 알려 준 항목만 나오며, 실물에서 읽기를 확인한 것은 Ninjutso Ten Air뿐입니다. [모델별 목록](docs/MICE.md#고급-설정--advanced-settings)
 - **클릭 입력 지점:** Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT, G-Wolves HTS Plus Pro, Keychron HE 일부처럼 조절할 수 있는 마우스에만 나옵니다. 가상 장치로만 테스트했습니다.
 - **움직이는 설명:** LOD, 슬램 클릭 같은 항목에 마우스를 올리면 왼쪽에 어떤 기능인지 보여 주는 짧은 그림이 재생됩니다.
@@ -148,6 +150,8 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 ### Good to know
 
+- **Running in the background (0.28):** with "Keep Running in Background" on in Settings, closing the window leaves an icon at the right of the taskbar. Click it to open the window, right-click to quit. For a mouse that reports its battery, the icon shows the level. Without a window, devices are only checked every 30 seconds.
+- **Start with Windows (0.28):** Hayen starts as an icon, without a window, when you sign in. This adds one Hayen entry to the current user's Windows startup list, and turning it off removes it. Both are off at first. Turn this off before you delete `Hayen.exe`.
 - **Advanced settings (0.27):** "Advanced" on the mouse page has sensor mode, slam click filter, debounce, sleep time, sensor angle and more. Only what the mouse reports is shown; reading has been checked on a real Ninjutso Ten Air only. [By model](docs/MICE.md#고급-설정--advanced-settings)
 - **Click actuation** appears only on mice where it can be set, such as Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT and G-Wolves HTS Plus Pro and some Keychron HE mice. Simulated only.
 - **Moving explanations:** point at a setting such as lift-off or slam click and a short drawing on the left shows what it does.

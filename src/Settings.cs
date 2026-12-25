@@ -10,7 +10,7 @@ namespace Hayen
     public class Settings
     {
         public int Mode = 0, Language = 0, Blur = 1; // Mode: dark, light, system. Language: system, then L.Ids in order. Blur is the backdrop: plain, soft, waves.
-        public bool Calm = false, AutoScan = true, Online = true;
+        public bool Calm = false, AutoScan = true, Online = true, Tray = false; // Tray: closing the window leaves Hayen running next to the clock
         public static Settings Now = new Settings(); static string file;
         public static void Load(string dir)
         {

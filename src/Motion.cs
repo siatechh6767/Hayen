@@ -30,6 +30,7 @@ namespace Hayen
         public static readonly IEasingFunction Smooth = new Spring(1 - 1e-3, 9);   // no overshoot
         public static readonly IEasingFunction Soft = new Spring(.82, 10);         // a hint of life
         public static readonly IEasingFunction Bouncy = new Spring(.62, 13);       // toggles, taps
+        public static readonly IEasingFunction Glide = new CubicEase { EasingMode = EasingMode.EaseInOut }; // for things that leave
         /// <summary>Set while the interface is rebuilt, so the new one starts settled.</summary>
         public static bool Instant;
         public static bool Reduced { get { return Instant || Settings.Now.Calm || !SystemParameters.ClientAreaAnimation; } }
@@ -46,9 +47,9 @@ namespace Hayen
         }
         static void Tick(object s, EventArgs e)
         {
-            var t = ((RenderingEventArgs)e).RenderingTime; if (t == last) return; last = t;
+            bool done = Now > until; var t = ((RenderingEventArgs)e).RenderingTime; if (t == last && !done) return; last = t; // a hidden window has no new frames, and must still come to an end
             if (Frame != null) Frame();
-            if (Now > until) { CompositionTarget.Rendering -= Tick; hooked = false; until = 0; }
+            if (done) { CompositionTarget.Rendering -= Tick; hooked = false; until = 0; }
         }
 
         public static void To(IAnimatable o, DependencyProperty p, double to, double sec, IEasingFunction ease = null, double delay = 0, double? from = null, Action done = null)

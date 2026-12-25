@@ -374,3 +374,10 @@ Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 �
 마우스가 1초에 움직임을 알리는 횟수입니다. 높을수록 배터리를 더 씁니다.	Veces por segundo que informa el movimiento. Más alto gasta más batería.
 손을 움직인 거리에 비해 포인터가 얼마나 멀리 가는지 정합니다.	Cuánto avanza el puntero con el mismo gesto.
 클릭이 컴퓨터에 더 빨리 전달되게 합니다.	Hace que los clics lleguen antes al ordenador.
+백그라운드에서 계속 실행	Seguir en segundo plano
+창을 닫아도 꺼지지 않고 작업 표시줄 오른쪽 아이콘으로 남습니다	Al cerrar la ventana queda un icono a la derecha de la barra de tareas
+Windows 시작 시 자동 실행	Iniciar con Windows
+로그인하면 창을 띄우지 않고 아이콘으로 시작합니다	Al iniciar sesión, se abre como icono, sin ventana
+자동 실행을 바꾸지 못했습니다.	No se pudo cambiar el inicio con Windows.
+Hayen 열기	Abrir Hayen
+종료	Salir

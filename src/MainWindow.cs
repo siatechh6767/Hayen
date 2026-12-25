@@ -24,7 +24,7 @@ namespace Hayen
         readonly Grid host = new Grid(), stage = new Grid(), sheet = new Grid(); Grid layer, content, frosted, pages; readonly Grid shadow = new Grid(); readonly Border rim = new Border(); Image back;
         readonly RectangleGeometry clip = new RectangleGeometry();
         readonly Dictionary<string, FrameworkElement[]> parts = new Dictionary<string, FrameworkElement[]>(); readonly Dictionary<string, Grid> page = new Dictionary<string, Grid>();
-        string here = ""; DispatcherTimer timer; bool closing, asking; Logo logo; Pill refresh; Splash splash;
+        string here = ""; DispatcherTimer timer; bool closing, asking, leaving, ending, seen; Tray tray; int stowed; Logo logo; Pill refresh; Splash splash;
 
         public MainWindow(Core core, bool demo)
         {
@@ -42,20 +42,20 @@ namespace Hayen
             stage.Add(sheet); sheet.Visibility = Visibility.Collapsed;
             rim.BorderThickness = new Thickness(1); rim.IsHitTestVisible = false;
             host.Add(shadow, stage, rim); Frame(false);
-            stage.SizeChanged += (s, e) => { clip.Rect = new Rect(stage.RenderSize); Cover(); };
+            stage.SizeChanged += (s, e) => { Shape(tile, 0); Cover(); };
             Backdrop.Init(stage);
-            Build(); if (!Motion.Reduced && Bench.File == null) { splash = new Splash(); stage.Children.Add(splash); KeyList(); }
+            Build(); if (!Motion.Reduced && Bench.File == null) { splash = new Splash(); stage.Children.Add(splash); KeyList(); tile = true; }
 
             stage.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2) { if (e.GetPosition(stage).Y < 80) Zoom(); return; } if (e.ButtonState == MouseButtonState.Pressed && WindowState == WindowState.Normal) try { DragMove(); } catch (InvalidOperationException) { } };
             stage.MouseMove += (s, e) => { if (asking) return; var p = e.GetPosition(stage); Backdrop.Look(p.X / stage.ActualWidth * 2 - 1, p.Y / stage.ActualHeight * 2 - 1); };
             stage.MouseLeave += (s, e) => Backdrop.Look(0, 0);
             stage.AllowDrop = true; Func<DragEventArgs, string> json = e => { var f = e.Data.GetData(DataFormats.FileDrop) as string[]; return f != null && f.Length == 1 && f[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? f[0] : null; };
             stage.DragOver += (s, e) => { e.Effects = json(e) != null && !asking ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }; stage.DragEnter += (s, e) => { if (json(e) != null) core.Note("여기에 놓으면 키보드를 추가합니다"); }; stage.Drop += async (s, e) => { var f = json(e); if (f != null && !asking) await core.AddKeyboard(f); };
-            StateChanged += (s, e) => { Frame(WindowState == WindowState.Maximized); if (WindowState != WindowState.Minimized) Appear(.5); };
-            core.Changed += Refresh; core.Ask = Ask;
+            StateChanged += (s, e) => { Frame(WindowState == WindowState.Maximized); if (!IsVisible || splash != null) { Shape(tile, 0); return; } if (WindowState != WindowState.Minimized) Appear(.5); };
+            core.Changed += Refresh; core.Changed += Perch; core.Ask = Ask;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += (s, e) => { if (Settings.Now.Mode == 2) Dispatcher.BeginInvoke(new Action(() => { bool was = Theme.Light; Settings.Apply(); if (was != Theme.Light) Restyle(); })); };
-            ContentRendered += async (s, e) => { await Open(); if (Bench.File != null) { await Task.Delay(1200); await Bench.Run(new Dictionary<string, Action> { { "mouse", () => Go("mouse") }, { "keyboard", () => Go("keyboard") }, { "settings", () => Go("settings") }, { "sheet", Palette }, { "unsheet", () => Shut(false) }, { "home", () => Go("home") }, { "pointer", () => { int n = 0; var t = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) }; t.Tick += (a, b) => { n++; Backdrop.Look(Math.Sin(n / 12.0), Math.Cos(n / 15.0)); if (n > 110) t.Stop(); }; t.Start(); } }, { "theme", () => Change(() => Settings.Now.Mode = 1, true) } }); return; } timer.Start(); };
-            timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1700) }; timer.Tick += async (s, e) => { if (!asking && !closing && Settings.Now.AutoScan) await core.Poll(); };
+            ContentRendered += async (s, e) => { await Open(); Perch(); if (Bench.File != null) { await Task.Delay(1200); await Bench.Run(new Dictionary<string, Action> { { "mouse", () => Go("mouse") }, { "keyboard", () => Go("keyboard") }, { "settings", () => Go("settings") }, { "sheet", Palette }, { "unsheet", () => Shut(false) }, { "home", () => Go("home") }, { "pointer", () => { int n = 0; var t = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) }; t.Tick += (a, b) => { n++; Backdrop.Look(Math.Sin(n / 12.0), Math.Cos(n / 15.0)); if (n > 110) t.Stop(); }; t.Start(); } }, { "theme", () => Change(() => Settings.Now.Mode = 1, true) } }); return; } timer.Start(); };
+            timer = new DispatcherTimer { Interval = Often }; timer.Tick += async (s, e) => { if (!asking && !closing && Settings.Now.AutoScan) await core.Poll(); };
         }
 
         // ---- window ----
@@ -68,20 +68,70 @@ namespace Hayen
             if (splash != null)
             {
                 await Task.Delay(TimeSpan.FromSeconds(Splash.Least)); await Task.WhenAny(scan, Task.Delay(2600)); bool found = scan.IsCompleted; if (found) shelve();
-                splash.Leave(stage, () => logo, () => { double d = .12; foreach (var p in parts["home"]) { Motion.Rise(p, d, 34); d += .06; } }, () => { stage.Children.Remove(splash); splash = null; });
+                splash.Leave(stage, () => logo, () => { Shape(false, .8); double d = .16; foreach (var p in parts["home"]) { Motion.Rise(p, d, 34); d += .06; } }, () => { stage.Children.Remove(splash); splash = null; });
                 if (found) return;
             }
             await scan; shelve();
+        }
+        bool tile;
+        /// <summary>The window is either whole or a small tile in the middle, which only holds the mark. Everything seen of it (glass, rim, shadow) goes from one to the other together.</summary>
+        void Shape(bool small, double sec, double delay = 0)
+        {
+            tile = small; bool max = WindowState == WindowState.Maximized; double w = stage.ActualWidth, h = stage.ActualHeight, tw = Math.Min(w, Splash.W), th = Math.Min(h, Splash.H), edge = max ? 0 : Edge, round = max && !small ? 0 : Corner;
+            var r = small ? new Rect((w - tw) / 2, (h - th) / 2, tw, th) : new Rect(0, 0, w, h); var m = new Thickness(edge + r.X, edge + r.Y, edge + r.X, edge + r.Y); if (small) rim.CornerRadius = new CornerRadius(Corner);
+            if (sec == 0 || Motion.Reduced)
+            {
+                clip.BeginAnimation(RectangleGeometry.RectProperty, null); rim.BeginAnimation(MarginProperty, null); shadow.BeginAnimation(MarginProperty, null); clip.BeginAnimation(RectangleGeometry.RadiusXProperty, null); clip.BeginAnimation(RectangleGeometry.RadiusYProperty, null);
+                clip.Rect = r; rim.Margin = shadow.Margin = m; clip.RadiusX = clip.RadiusY = round; return;
+            }
+            var len = TimeSpan.FromSeconds(sec); var at = TimeSpan.FromSeconds(delay); var ease = small ? Motion.Glide : Motion.Smooth;
+            var edges = new System.Windows.Media.Animation.ThicknessAnimation { To = m, Duration = len, BeginTime = at, EasingFunction = ease }; var body = new System.Windows.Media.Animation.RectAnimation { To = r, Duration = len, BeginTime = at, EasingFunction = ease };
+            body.Completed += (s, e) => { if (tile == small && !small) { Shape(false, 0); Frame(WindowState == WindowState.Maximized); } };
+            clip.BeginAnimation(RectangleGeometry.RectProperty, body); rim.BeginAnimation(MarginProperty, edges); shadow.BeginAnimation(MarginProperty, edges); Motion.To(clip, RectangleGeometry.RadiusXProperty, round, sec, ease, delay); Motion.To(clip, RectangleGeometry.RadiusYProperty, round, sec, ease, delay);
         }
         void Appear(double sec) { Motion.To(host, OpacityProperty, 1, sec * .5); Motion.Scale(host, 1, sec, Motion.Soft, 0, .93); }
         void Zoom() { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; }
         void Tuck() { Motion.To(host, OpacityProperty, 0, .17); Motion.Scale(host, .92, .2); After(.18, () => { WindowState = WindowState.Minimized; }); }
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            base.OnClosing(e); if (closing) return;
-            if (core.Busy) { e.Cancel = true; core.Note("장치 작업이 끝난 뒤 닫을 수 있습니다."); return; } // never cut a device write short
-            closing = true; e.Cancel = true; timer.Stop(); IsHitTestVisible = false; Motion.To(host, OpacityProperty, 0, .2); Motion.Scale(host, .94, .22); After(.21, Close);
+            base.OnClosing(e); if (closing) return; if (ending) { closing = true; if (tray != null) tray.Dispose(); return; } // Windows is signing out and does not wait
+            if (!leaving && Settings.Now.Tray) { e.Cancel = true; Stow(); return; }
+            if (core.Busy) { e.Cancel = true; if (leaving) After(.3, Close); else core.Note("장치 작업이 끝난 뒤 닫을 수 있습니다."); return; } // never cut a device write short
+            closing = true; e.Cancel = true; timer.Stop(); Door.Leave(); if (tray != null) tray.Dispose(); tray = null; if (!IsVisible) { Dispatcher.BeginInvoke(new Action(Application.Current.Shutdown)); return; }
+            IsHitTestVisible = false; Bye(Close);
         }
+
+        // ---- background ----
+        static readonly TimeSpan Often = TimeSpan.FromMilliseconds(1700), Seldom = TimeSpan.FromSeconds(30); // unseen, a wireless mouse is spoken to every 2 minutes only
+        /// <summary>The icon is there while the window is not, and always when Hayen is to stay after closing.</summary>
+        void Perch()
+        {
+            if (closing) return; bool need = Settings.Now.Tray || !IsVisible; if (need && tray == null) tray = new Tray(Reveal, Quit); else if (!need && tray != null) { tray.Dispose(); tray = null; }
+            if (tray != null) { var p = Settings.Now.AutoScan ? core.MsPower : null; tray.Tell(p == null ? "" : core.Ms.Name + " " + p.Percent + "%"); }
+        }
+        /// <summary>Starts without a window, as Windows does at sign-in when the user asked for it.</summary>
+        public void Quiet() { timer.Interval = Seldom; timer.Start(); Perch(); var scan = core.Scan(); }
+        void Stow()
+        {
+            if (asking) Shut(false); int turn = ++stowed; Bye(() => { if (closing || turn != stowed) return; Hide(); Back(); Shape(false, 0); timer.Interval = Seldom; Perch(); });
+        }
+        /// <summary>Brings the window up from the icon, the taskbar or behind other windows.</summary>
+        public async void Reveal()
+        {
+            if (closing) return; bool hidden = !IsVisible; stowed++; timer.Interval = Often; Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; else if (seen) { if (going) Back(); if (hidden) Shape(true, 0); Shape(false, .7); Appear(.5); }
+            bool first = !seen; seen = true; Activate(); Perch(); if (hidden && !first && Settings.Now.AutoScan) await core.Poll();
+        }
+        bool going;
+        /// <summary>Closing, to the background or for good: the opening in reverse, with the mark undrawing itself.</summary>
+        void Bye(Action then)
+        {
+            if (splash != null || Motion.Reduced) { Motion.To(host, OpacityProperty, 0, .2); After(.21, then); return; }
+            going = true; splash = new Splash(); stage.Children.Add(splash); splash.Farewell(stage, logo); Shape(true, Splash.Shrink, .04); Motion.To(host, OpacityProperty, 0, .2, null, Splash.Out - .22); Motion.Scale(host, .95, .3, Motion.Glide, Splash.Out - .3); After(Splash.Out, then);
+        }
+        /// <summary>Puts the app back as it was before Bye, for the next time it is opened.</summary>
+        void Back() { if (!going) return; going = false; stage.Children.Remove(splash); splash = null; logo.Opacity = 1; }
+        public void Quit() { leaving = true; Close(); }
+        public void SignOut() { ending = true; }
         public static void After(double sec, Action a) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(sec) }; t.Tick += (s, e) => { t.Stop(); a(); }; t.Start(); }
 
         [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
@@ -148,7 +198,7 @@ namespace Hayen
 
         void Build()
         {
-            keyList = null; Dispatcher.BeginInvoke(new Action(() => KeyList()), DispatcherPriority.ApplicationIdle); here = ""; shown = null; spinning = false; rowsKey = null; drawn = null; caps.Clear(); parts.Clear(); page.Clear(); nav.Clear(); navInk.Clear(); settingTaps.Clear();
+            keyList = null; Dispatcher.BeginInvoke(new Action(() => KeyList()), DispatcherPriority.ApplicationIdle); here = ""; shown = null; rowsKey = null; drawn = null; caps.Clear(); parts.Clear(); page.Clear(); nav.Clear(); navInk.Clear(); settingTaps.Clear();
             FontFamily = Ui.Face(); Foreground = Ui.W(1); stage.Background = Ui.S(Theme.Base); rim.BorderBrush = Theme.Light ? new LinearGradientBrush(Color.FromArgb(230, 255, 255, 255), Ui.C(.22), 60) : new LinearGradientBrush(Ui.C(.38), Ui.C(.10), 60);
             back = new Image { Source = Backdrop.Sharp, Stretch = Stretch.Fill, RenderTransform = Backdrop.Shift }; content = new Grid(); pages = new Grid(); layer = new Grid { Background = Ui.S(Theme.Base) }; frosted = new Grid { Children = { content } }; layer.Add(new Canvas { Children = { back } }, frosted); stage.Children.Insert(0, layer); Cover();
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(248) }); content.ColumnDefinitions.Add(new ColumnDefinition());
@@ -160,7 +210,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.27", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.28", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -406,7 +456,7 @@ namespace Hayen
         }
 
         // ---- settings ----
-        readonly List<Tap> settingTaps = new List<Tap>(); Segments mode, blur, animation; Pill language; Toggle auto, online;
+        readonly List<Tap> settingTaps = new List<Tap>(); Segments mode, blur, animation; Pill language; Toggle auto, online, stay, boot;
         void BuildSettings()
         {
             var g = Ui.Rows("Auto", "14", "Auto", "14", "Auto"); page["settings"] = g; var now = Settings.Now;
@@ -415,14 +465,15 @@ namespace Hayen
             blur = new Segments("배경", new[] { "한 가지 색", "은은하게", "물결" }, i => Change(() => Settings.Now.Blur = i, true));
             animation = new Segments("애니메이션", new[] { "부드럽게", "줄이기" }, i => Change(() => Settings.Now.Calm = i == 1, false));
             auto = new Toggle("장치 자동 검색", () => Change(() => Settings.Now.AutoScan = !Settings.Now.AutoScan, false)); ShowSettings();
-            var folder = new Pill("폴더 열기", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(core.Folder) { UseShellExecute = true }); } catch (Exception) { core.Note("폴더를 열 수 없습니다.", true); } }, false, 38, "\uE838");
+            var folder = new Pill("프로필 폴더", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(core.Folder) { UseShellExecute = true }); } catch (Exception) { core.Note("폴더를 열 수 없습니다.", true); } }, false, 42, "\uE838").At(10);
             var a = Group(Line("언어", "앱에 표시되는 언어", language), Line("화면 모드", "다크, 라이트 또는 Windows 설정 따르기", mode), Line("배경", "유리 뒤에 보이는 배경", blur), Line("애니메이션", "움직임이 불편하면 줄일 수 있습니다", animation));
-            online = new Toggle("키보드 정보 온라인 확인", () => Change(() => Settings.Now.Online = !Settings.Now.Online, false)); online.Set(now.Online); var add = new Pill("파일 선택", async () => { var f = new Microsoft.Win32.OpenFileDialog { Filter = "VIA JSON|*.json" }; if (f.ShowDialog(this) == true) await core.AddKeyboard(f.FileName); }, false, 38, "\uE710");
-            var b = Group(Line("장치 자동 검색", "끄면 다시 검색 버튼으로만 찾습니다", auto), Line("키보드 정보 온라인 확인", "새 키보드의 제품 ID를 VIA(usevia.app)나 Keychron 서버로 보내 배열을 받습니다", online), Line("키보드 추가", "제조사가 제공하는 VIA용 JSON 파일을 고르거나 창에 끌어다 놓으세요", add), Line("프로필 폴더", "저장한 키맵과 마우스 프로필 위치", folder)).Cell(0, 2);
-            var reset = new Pill("설정 초기화", async () => { if (!await Ask("설정 초기화", "설정을 처음 상태로 되돌릴까요? 저장한 장치 프로필은 그대로 유지됩니다.", "초기화")) return; core.Note("설정을 초기화했습니다."); Change(() => Settings.Now = new Settings(), true); }, false, 42, "\uE7A7") { HorizontalAlignment = HorizontalAlignment.Left };
+            online = new Toggle("키보드 정보 온라인 확인", () => Change(() => Settings.Now.Online = !Settings.Now.Online, false)); online.Set(now.Online);
+            stay = new Toggle("백그라운드에서 계속 실행", () => Change(() => Settings.Now.Tray = !Settings.Now.Tray, false)); boot = new Toggle("Windows 시작 시 자동 실행", () => { if (!AutoStart.Set(!AutoStart.On)) core.Note("자동 실행을 바꾸지 못했습니다.", true); ShowSettings(); }); ShowSettings(); var add = new Pill("파일 선택", async () => { var f = new Microsoft.Win32.OpenFileDialog { Filter = "VIA JSON|*.json" }; if (f.ShowDialog(this) == true) await core.AddKeyboard(f.FileName); }, false, 38, "\uE710");
+            var b = Group(Line("백그라운드에서 계속 실행", "창을 닫아도 꺼지지 않고 작업 표시줄 오른쪽 아이콘으로 남습니다", stay), Line("Windows 시작 시 자동 실행", "로그인하면 창을 띄우지 않고 아이콘으로 시작합니다", boot), Line("장치 자동 검색", "끄면 다시 검색 버튼으로만 찾습니다", auto), Line("키보드 정보 온라인 확인", "새 키보드의 제품 ID를 VIA(usevia.app)나 Keychron 서버로 보내 배열을 받습니다", online), Line("키보드 추가", "제조사가 제공하는 VIA용 JSON 파일을 고르거나 창에 끌어다 놓으세요", add)).Cell(0, 2);
+            var reset = new Pill("설정 초기화", async () => { if (!await Ask("설정 초기화", "설정을 처음 상태로 되돌릴까요? 저장한 장치 프로필은 그대로 유지됩니다.", "초기화")) return; core.Note("설정을 초기화했습니다."); AutoStart.Set(false); Change(() => Settings.Now = new Settings(), true); }, false, 42, "\uE7A7") { HorizontalAlignment = HorizontalAlignment.Left };
             var scan = new Pill("연결 진단", () => Go("scan"), false, 42, "\uE9D9").At(10); // only needed for problem reports, so it is not in the menu
-            var foot = Ui.Row(reset, scan); if (Hayen.Update.Repo != "") { update = new Pill("업데이트 확인", Renew, false, 42, "\uE896").At(10); foot.Children.Add(update); settingTaps.Add(update); } g.Add(a, b, foot.Cell(0, 4)); parts["settings"] = new FrameworkElement[] { a, b, foot };
-            foreach (var s in new[] { mode, blur, animation }) settingTaps.AddRange(s.taps); settingTaps.Add(language); settingTaps.Add(auto); settingTaps.Add(online); settingTaps.Add(add); settingTaps.Add(folder); settingTaps.Add(reset); settingTaps.Add(scan);
+            var foot = Ui.Row(reset, folder, scan); if (Hayen.Update.Repo != "") { update = new Pill("업데이트 확인", Renew, false, 42, "\uE896").At(10); foot.Children.Add(update); settingTaps.Add(update); } g.Add(a, b, foot.Cell(0, 4)); parts["settings"] = new FrameworkElement[] { a, b, foot };
+            foreach (var s in new[] { mode, blur, animation }) settingTaps.AddRange(s.taps); settingTaps.Add(language); settingTaps.Add(auto); settingTaps.Add(stay); settingTaps.Add(boot); settingTaps.Add(online); settingTaps.Add(add); settingTaps.Add(folder); settingTaps.Add(reset); settingTaps.Add(scan);
         }
         Pill update;
         async void Renew()
@@ -433,7 +484,7 @@ namespace Hayen
                 var v = await System.Threading.Tasks.Task.Run(() => Hayen.Update.Look()); if (v == null) { core.Note("최신 버전을 사용하고 있습니다."); return; }
                 core.Note(L.M("새 버전 {0}이 있습니다.", Hayen.Update.Name(v.Version))); if (!await Ask("업데이트", L.F("새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 받아서 설치하고 앱을 다시 시작할까요? 설정은 그대로 남습니다.", Hayen.Update.Name(v.Version), Hayen.Update.Name(Hayen.Update.Current)), "업데이트")) return;
                 core.Note("새 버전을 받는 중입니다."); string exe = System.Reflection.Assembly.GetExecutingAssembly().Location, why = null; try { await System.Threading.Tasks.Task.Run(() => v.Install(exe)); } catch (Exception e) { why = e.Message; }
-                if (why == null) { System.Diagnostics.Process.Start(exe, demo ? "--demo" : ""); Close(); } else { core.Note(L.M("업데이트하지 못했습니다: {0}", why), true); if (await Ask("업데이트", "자동으로 업데이트하지 못했습니다. 다운로드 페이지에서 직접 받을까요?", "페이지 열기")) Web(Hayen.Update.Page); }
+                if (why == null) { Door.Leave(); System.Diagnostics.Process.Start(exe, demo ? "--demo" : ""); Quit(); } else { core.Note(L.M("업데이트하지 못했습니다: {0}", why), true); if (await Ask("업데이트", "자동으로 업데이트하지 못했습니다. 다운로드 페이지에서 직접 받을까요?", "페이지 열기")) Web(Hayen.Update.Page); }
             }
             catch (Exception e) { core.Note(L.M("새 버전을 확인하지 못했습니다: {0}", e.Message), true); }
             finally { b.IsEnabled = true; }
@@ -451,13 +502,13 @@ namespace Hayen
         }
         static Grid Line(string name, string note, FrameworkElement control)
         {
-            var r = Ui.Cols("*", "Auto"); r.Height = 54; control.VerticalAlignment = VerticalAlignment.Center; if (control is Segments) control.Width = 372;
+            var r = Ui.Cols("*", "Auto"); r.Height = 48; control.VerticalAlignment = VerticalAlignment.Center; if (control is Segments) control.Width = 372;
             var t = Ui.Col(Ui.Text(name, 14.5, 1, FontWeights.SemiBold), Ui.Text(note, 12.5, .64).At(0, 2)); t.VerticalAlignment = VerticalAlignment.Center; return r.Add(t, control.Cell(1));
         }
-        void ShowSettings() { var n = Settings.Now; mode.Select(n.Mode); blur.Select(n.Blur); animation.Select(n.Calm ? 1 : 0); auto.Set(n.AutoScan); if (online != null) online.Set(n.Online); }
+        void ShowSettings() { var n = Settings.Now; mode.Select(n.Mode); blur.Select(n.Blur); animation.Select(n.Calm ? 1 : 0); auto.Set(n.AutoScan); if (online != null) online.Set(n.Online); if (boot != null) { stay.Set(n.Tray); boot.Set(AutoStart.On); } }
         async void Change(Action edit, bool look)
         {
-            bool wasAuto = Settings.Now.AutoScan, light = Theme.Light; string lang = L.Now; int soft = Settings.Now.Blur; edit(); Settings.Apply(); ShowSettings(); if (!Settings.Save()) core.Note("설정을 저장할 수 없습니다.", true);
+            bool wasAuto = Settings.Now.AutoScan, light = Theme.Light; string lang = L.Now; int soft = Settings.Now.Blur; edit(); Settings.Apply(); ShowSettings(); Perch(); if (!Settings.Save()) core.Note("설정을 저장할 수 없습니다.", true);
             if (look && (light != Theme.Light || lang != L.Now || soft != Settings.Now.Blur)) Restyle();
             if (!wasAuto && Settings.Now.AutoScan) await core.Poll();
         }
@@ -488,10 +539,11 @@ namespace Hayen
             Ui.Swap(toast, s); if (first) pill.Width = w; Motion.To(pill, WidthProperty, w, .6, Motion.Soft, 0, pill.Width); // glass capsule stretches to fit
             if (bad) { var x = Motion.Rig(pill); Motion.To(x.T, TranslateTransform.XProperty, 0, .7, new Spring(.16, 30), 0, 12); }
         }
+        readonly RotateTransform turning = new RotateTransform(); // one for the life of the window: a rebuilt page must not leave an old one turning unseen
         void Spin(bool on)
         {
-            if (on == spinning) return; spinning = on; if (Motion.Reduced) return; var r = toastIcon.RenderTransform as RotateTransform; if (r == null) { r = new RotateTransform(); toastIcon.RenderTransform = r; toastIcon.RenderTransformOrigin = new Point(.5, .5); }
-            r.BeginAnimation(RotateTransform.AngleProperty, on ? new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(.9)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever } : null);
+            on &= !Motion.Reduced; toastIcon.RenderTransform = turning; toastIcon.RenderTransformOrigin = new Point(.5, .5); if (on == spinning) return; spinning = on;
+            turning.BeginAnimation(RotateTransform.AngleProperty, on ? new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(.9)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever } : null);
         }
 
         // ---- glass sheets ----
@@ -537,6 +589,7 @@ namespace Hayen
         [STAThread]
         public static void Main(string[] args)
         {
+            bool quiet = args.Contains(AutoStart.Quiet), made = args.Any(a => a.StartsWith("--demo")); if (!args.Any(a => a.StartsWith("--bench=")) && !Door.Enter(made ? "Hayen.demo" : "Hayen.open", quiet)) return;
             Hayen.Update.Tidy(System.Reflection.Assembly.GetExecutingAssembly().Location);
             foreach (var a in args) { if (a.StartsWith("--bench=")) Bench.File = a.Substring(8); if (a.StartsWith("--off=")) foreach (var x in a.Substring(6).Split(',')) Bench.Off.Add(x); }
             string kind = args.FirstOrDefault(a => a.StartsWith("--demo")); bool demo = kind != null; var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
@@ -544,7 +597,8 @@ namespace Hayen
             string dir = demo ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Hayen-demo") : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hayen");
             if (!demo) Core.BringOver(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(dir), "PrismStudio"), dir);
             var sim = Demo.Simulated(kind, (s, go) => MainWindow.After(s, go));
-            var core = new Core(demo ? (IBus)sim : new HidBus(), dir); core.Catalog.Online = () => Settings.Now.Online; Settings.Load(dir); if (Bench.File != null) Settings.Now = new Settings(); var win = new MainWindow(core, demo); app.Run(win);
+            var core = new Core(demo ? (IBus)sim : new HidBus(), dir); core.Catalog.Online = () => Settings.Now.Online; Settings.Load(dir); if (Bench.File != null) Settings.Now = new Settings(); AutoStart.Pretend = demo; AutoStart.Mend();
+            var win = new MainWindow(core, demo); app.MainWindow = win; app.SessionEnding += (s, e) => win.SignOut(); Door.Heard(() => win.Dispatcher.BeginInvoke(new Action(win.Reveal))); if (quiet) win.Quiet(); else win.Reveal(); app.Run();
         }
     }
 }
