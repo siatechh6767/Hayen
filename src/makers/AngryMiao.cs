@@ -52,16 +52,26 @@ namespace Hayen
             var id = Ask(0x8F); if (Two(id, 1) != 2222 || Two(id, 3) != 0) throw new Refused(); table = Ask(0xD4); options = Ask(0xD3); int act = table[2]; if (table[3] < 1 || table[3] > 8 || act >= table[3]) throw new Refused();
             X = Two(table, 8 + 2 * act); Y = Two(table, 24 + 2 * act); int r = Array.IndexOf(Codes, (int)options[9]); if (X < 50 || X > 30000 || Y < 50 || Y > 30000 || r < 0 || options[52] > 2 || options[53] > 1 || options[63] > 1) throw new Refused();
             var p = new MouseProfile { DPI = X, Polling = Rates[r], LOD = options[52], Motion = options[63] == 1, Hyper = (options[12] & 1) == 1, Snap = options[53] == 1 };
-            Describe("angrymiao-2222" + (tooth ? "b" : ""), false, Steps(50, 30000, 50), tooth ? new int[0] : Rates, p.Polling, new[] { "Low", "Medium", "High" }, Three); return p; // over Bluetooth the rate is stored but not what the link runs at
+            Describe("angrymiao-2222" + (tooth ? "b" : ""), false, Steps(50, 30000, 50), tooth ? new int[0] : Rates, p.Polling, new[] { "Low", "Medium", "High" }, Three); // over Bluetooth the rate is stored but not what the link runs at
+            // the three links keep their own copy of the click filter. Only when they agree is there one value to show
+            int f = Array.IndexOf(Filter(p.Polling), options[10]); if (f >= 0 && options[61] == options[10] && options[62] == Filter(1000)[f]) Offer("debounce", 30 - 5 * f, Extra.Range(0, 30, 5), v => Keep(o => { int i = 6 - v / 5; o[10] = o[61] = Filter(Rates[Array.IndexOf(Codes, (int)o[9])])[i]; o[62] = Filter(1000)[i]; }));
+            int at = tooth ? 40 : 44, rest = Two(options, at); Offer("sleep", rest == 0xFFFF ? 0 : rest == 0 ? -1 : rest, new[] { 0, 15, 30, 60, 600, 1800, 3600 }, v => Keep(o => { int s = v == 0 ? 0xFFFF : v; o[at] = (byte)s; o[at + 1] = (byte)(s >> 8); })); return p; // each link has its own time: this is the one in use
+        }
+        /// <summary>Sends the options as they are now with one change in them.</summary>
+        void Keep(Action<byte[]> change)
+        {
+            var o = new byte[64]; Array.Copy(options, 8, o, 8, 56); o[0] = 0x53; change(o); if (o.Skip(8).SequenceEqual(options.Skip(8))) return; Send(o); options = o; Nap(60);
         }
         /// <summary>The click filter is counted in reports, so the same delay is another number at 2000 Hz and up.</summary>
         static byte[] Filter(int hz) { return hz == 8000 ? new byte[] { 79, 63, 47, 31, 15, 7, 0 } : hz == 4000 ? new byte[] { 39, 31, 23, 15, 7, 3, 0 } : hz == 2000 ? new byte[] { 20, 16, 12, 8, 4, 2, 0 } : new byte[] { 10, 8, 6, 4, 3, 2, 0 }; }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             if (w.DPI != now.DPI) { var b = (byte[])table.Clone(); b[0] = 0x54; b[1] = b[4] = b[5] = b[6] = 0; int at = 8 + 2 * b[2]; b[at] = b[at + 16] = (byte)w.DPI; b[at + 1] = b[at + 17] = (byte)(w.DPI >> 8); Send(b); Nap(60); }
-            var o = new byte[64]; Array.Copy(options, 8, o, 8, 56); o[0] = 0x53; o[52] = (byte)w.LOD; if (w.Motion != now.Motion) o[63] = (byte)(w.Motion ? 1 : 0); if (w.Hyper != now.Hyper) o[12] ^= 1; if (w.Snap != now.Snap) o[53] = (byte)(w.Snap ? 1 : 0);
-            if (Info.Rates.Length > 0 && w.Polling != now.Polling) { var f = Filter(now.Polling); int near = Enumerable.Range(0, 7).OrderBy(i => Math.Abs(f[i] - options[10])).First(); o[9] = (byte)Codes[Array.IndexOf(Rates, w.Polling)]; o[10] = o[61] = Filter(w.Polling)[near]; o[62] = Filter(1000)[near]; } // same step of the filter at the new rate, as the maker's program does
-            if (!o.Skip(8).SequenceEqual(options.Skip(8))) { Send(o); Nap(60); }
+            Keep(o =>
+            {
+                o[52] = (byte)w.LOD; if (w.Motion != now.Motion) o[63] = (byte)(w.Motion ? 1 : 0); if (w.Hyper != now.Hyper) o[12] ^= 1; if (w.Snap != now.Snap) o[53] = (byte)(w.Snap ? 1 : 0);
+                if (Info.Rates.Length > 0 && w.Polling != now.Polling) { var f = Filter(now.Polling); int near = Enumerable.Range(0, 7).OrderBy(i => Math.Abs(f[i] - options[10])).First(); o[9] = (byte)Codes[Array.IndexOf(Rates, w.Polling)]; o[10] = o[61] = Filter(w.Polling)[near]; o[62] = Filter(1000)[near]; } // same step of the filter at the new rate, as the maker's program does
+            });
         }
     }
 

@@ -35,6 +35,8 @@ namespace Hayen
         public static Grid Cols(params string[] w) { var g = new Grid(); foreach (var s in w) g.ColumnDefinitions.Add(new ColumnDefinition { Width = Len(s) }); return g; }
         public static Grid Rows(params string[] w) { var g = new Grid(); foreach (var s in w) g.RowDefinitions.Add(new RowDefinition { Height = Len(s) }); return g; }
         static GridLength Len(string s) { return (GridLength)new GridLengthConverter().ConvertFromInvariantString(s); }
+        /// <summary>Takes an element out of the panel it was put in, so that it can go elsewhere.</summary>
+        public static T Alone<T>(this T e) where T : FrameworkElement { var p = e.Parent as Panel; if (p != null) p.Children.Remove(e); return e; }
         public static T Add<T>(this T p, params UIElement[] kids) where T : Panel { foreach (var k in kids) p.Children.Add(k); return p; }
         public static StackPanel Row(params UIElement[] kids) { return new StackPanel { Orientation = Orientation.Horizontal }.Add(kids); }
         public static StackPanel Col(params UIElement[] kids) { return new StackPanel().Add(kids); }
@@ -222,11 +224,11 @@ namespace Hayen
     /// <summary>Evenly spaced slider with its name and value above it.</summary>
     public class Bar : DpiSlider
     {
-        public int Step = 1; readonly TextBlock text = Ui.Text("", 13, 1, FontWeights.SemiBold); readonly string name; public readonly Grid Box; public Func<int, string> Show = v => v.ToString();
+        public int Step = 1; readonly TextBlock text = Ui.Text("", 13, 1, FontWeights.SemiBold); readonly string name; public readonly Grid Box; public readonly TextBlock Name2; public Func<int, string> Show = v => v.ToString();
         public Bar(string name, int min, int max, int step, Action<int> changed)
         {
             this.name = L.T(name); Min = min; Max = Math.Max(min + 1, max); Step = Math.Max(1, step); Changed = v => changed(v); Height = 28; AutomationProperties.SetName(this, this.name); System.Windows.Documents.Typography.SetNumeralAlignment(text, FontNumeralAlignment.Tabular);
-            var head = Ui.Cols("*", "Auto"); head.Add(Ui.Text(name, 13, .75, FontWeights.SemiBold), text.Cell(1)); Box = Ui.Rows("Auto", "Auto"); Box.Add(head, this.Cell(0, 1)); IsEnabledChanged += (s, e) => text.Opacity = IsEnabled ? 1 : .4;
+            var head = Ui.Cols("*", "Auto"); head.Add(Name2 = Ui.Text(name, 13, .75, FontWeights.SemiBold), text.Cell(1)); Box = Ui.Rows("Auto", "Auto"); Box.Add(head, this.Cell(0, 1)); IsEnabledChanged += (s, e) => text.Opacity = IsEnabled ? 1 : .4;
         }
         public void Paint(Brush b) { Track.Background = b; fill.Visibility = Visibility.Hidden; }
         protected override int Nudge { get { return Step; } }

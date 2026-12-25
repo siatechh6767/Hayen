@@ -29,7 +29,8 @@ namespace Hayen
         protected override MouseProfile Values()
         {
             Load(); int at = 12 + 2 * all[13]; X = Y = all[at] | all[at + 1] << 8; if (X < 200 || X > 12000) throw new Refused(); var p = new MouseProfile { DPI = X, Polling = 125 << (all[11] - 1) }; bool h = all[50] == 1 || all[50] == 2; if (h) p.LOD = all[50] - 1;
-            Describe("ksnake-" + dev.Vendor.ToString("x4") + "-" + Usb, dev.Vendor == 0xA8A5 && Usb.Contains("x11"), Steps(200, 12000, 100), new[] { 125, 250, 500, 1000 }, p.Polling, h ? new[] { "Low", "High" } : null); return p; // confirmed on the X11 through its receiver
+            Describe("ksnake-" + dev.Vendor.ToString("x4") + "-" + Usb, dev.Vendor == 0xA8A5 && Usb.Contains("x11"), Steps(200, 12000, 100), new[] { 125, 250, 500, 1000 }, p.Polling, h ? new[] { "Low", "High" } : null); // confirmed on the X11 through its receiver
+            Offer("sleep", all[53] * 60, Extra.Minutes(1, 3, 5, 10, 20, 30, 60), v => { all[53] = (byte)(v / 60); Store(); }); return p;
         }
         Power Cell()
         {
@@ -38,11 +39,15 @@ namespace Hayen
         /// <summary>Nothing marks a reply as the battery, and the receiver also sends notices of its own, so two replies have to agree.</summary>
         public override Power Battery() { var p = Cell(); return p != null && p.Same(Cell()) ? p : null; }
         /// <summary>Everything goes back as it was read. The byte for waking and moving light sits one place earlier than in the reply.</summary>
-        protected override void Write(MouseProfile w, MouseProfile now)
+        void Store()
         {
             var q = new byte[65]; new byte[] { 0x55, 0x0F, 0xAE, 0x0A, 0x2F, 1, 1 }.CopyTo(q, 1); Array.Copy(all, 10, q, 10, 16); Array.Copy(all, 49, q, 49, 6); q[55] = all[56];
-            if (w.DPI != now.DPI) { int at = 12 + 2 * all[13]; q[at] = (byte)w.DPI; q[at + 1] = (byte)(w.DPI >> 8); } if (w.Polling != now.Polling) q[11] = (byte)(1 + Array.IndexOf(new[] { 125, 250, 500, 1000 }, w.Polling)); if (Info.Lods != null && w.LOD != now.LOD) q[50] = (byte)(w.LOD + 1);
             pipe.Write(q); try { Wait(800, r => true); } catch (Exception) { } Thread.Sleep(250 * Pace); // the receipt is not needed: the settings are read back next
+        }
+        protected override void Write(MouseProfile w, MouseProfile now)
+        {
+            var old = (byte[])all.Clone(); if (w.DPI != now.DPI) { int at = 12 + 2 * all[13]; all[at] = (byte)w.DPI; all[at + 1] = (byte)(w.DPI >> 8); } if (w.Polling != now.Polling) all[11] = (byte)(1 + Array.IndexOf(new[] { 125, 250, 500, 1000 }, w.Polling)); if (Info.Lods != null && w.LOD != now.LOD) all[50] = (byte)(w.LOD + 1);
+            if (!all.SequenceEqual(old)) Store();
         }
     }
 

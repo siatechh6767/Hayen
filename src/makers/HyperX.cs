@@ -65,14 +65,18 @@ namespace Hayen
             if (Maker.Of(dev).Air(dev)) { byte[] on = null; try { on = Ask(0x52, 1); } catch { } if (on != null && on[2] != 1) throw new Exception("마우스 응답 없음"); } // the receiver knows whether the mouse is there
             var id = Ask(0x10, 1); if ((id[35] | id[36] << 8) != 0x03F0) throw new Refused();
             table = Ask(0x32, 2, 0).Skip(2).Take(28).ToArray(); int rate = Enumerable.Range(0, 7).Where(i => table[0] == 1 << i).DefaultIfEmpty(-1).First(), s = table[2]; if (rate < 0 || s > 4 || (table[1] >> s & 1) == 0) throw new Refused();
-            X = Y = ((table[3 + s * 5] | table[4 + s * 5] << 8) + 1) * 50; if (X > 26000) throw new Refused(); sensor = Ask(0x36, 2, 0).Skip(2).Take(5).ToArray(); bool high = sensor[3] == 0 || sensor[3] == 2;
-            var p = new MouseProfile { DPI = X, Polling = Rates[rate], LOD = high ? sensor[3] / 2 : 0 }; Describe("hyperx-" + dev.Product.ToString("x4"), false, Steps(50, 26000, 50), new[] { 125, 250, 500, 1000 }, p.Polling, high ? new[] { "1 mm", "2 mm" } : null); return p;
+            X = Y = ((table[3 + s * 5] | table[4 + s * 5] << 8) + 1) * 50; if (X > 26000) throw new Refused(); sensor = Sensor(); bool high = sensor[3] == 0 || sensor[3] == 2;
+            var p = new MouseProfile { DPI = X, Polling = Rates[rate], LOD = high ? sensor[3] / 2 : 0 }; Describe("hyperx-" + dev.Product.ToString("x4"), false, Steps(50, 26000, 50), new[] { 125, 250, 500, 1000 }, p.Polling, high ? new[] { "1 mm", "2 mm" } : null);
+            Offer("snap", sensor[0], Extra.OffOn, v => Change(h => h[0] = (byte)v)); if (sensor[2] < 2) Offer("angle", sensor[2] == 0 ? 0 : (sbyte)sensor[1], Extra.Range(-30, 30), v => Change(h => { h[1] = (byte)v; h[2] = (byte)(v == 0 ? 0 : 1); }));
+            if (dev.Product == 0x0AB8 || dev.Product == 0x0BB8) Offer("motion", sensor[4], Extra.OffOn, v => Change(h => h[4] = (byte)v)); return p; // the Haste 2 Wireless has the place for it but not the function
         }
+        byte[] Sensor() { return Ask(0x36, 2, 0).Skip(2).Take(5).ToArray(); }
+        void Change(Action<byte[]> change) { var h = (byte[])sensor.Clone(); change(h); Set(0x36, h); sensor = h; for (int i = 0; i < 4; i++) { Settle.For(30); if (Sensor().SequenceEqual(h)) return; } }
         /// <summary>Rate, enabled stages, stage in use, then value and colour of all five; the lift height sits with the angle settings and Motion Sync. Both are sent back as read but for the changed bytes.</summary>
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             bool high = Info.Lods != null && w.LOD != now.LOD, first = w.DPI != now.DPI || w.Polling != now.Polling; var t = (byte[])table.Clone(); var h = (byte[])sensor.Clone(); int at = 3 + t[2] * 5, v = w.DPI / 50 - 1;
-            if (w.DPI != now.DPI) { t[at] = (byte)v; t[at + 1] = (byte)(v >> 8); } if (w.Polling != now.Polling) t[0] = (byte)(1 << Array.IndexOf(Rates, w.Polling)); if (first) Set(0x32, t); if (high) { h[3] = (byte)(w.LOD * 2); Set(0x36, h); }
+            if (w.DPI != now.DPI) { t[at] = (byte)v; t[at + 1] = (byte)(v >> 8); } if (w.Polling != now.Polling) t[0] = (byte)(1 << Array.IndexOf(Rates, w.Polling)); if (first) Set(0x32, t); if (high) { h[3] = (byte)(w.LOD * 2); Set(0x36, h); } if (!first && !high) return;
             for (int i = 0; i < 4; i++) { Settle.For(30); var r = Values(); if (r.DPI == w.DPI && r.Polling == w.Polling && (!high || r.LOD == w.LOD)) return; }
         }
     }

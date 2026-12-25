@@ -203,7 +203,7 @@ namespace Hayen
                     if (d.IsShark) { info = MouseInfo.Shark(); hm = hh = true; }
                     else if (d.IsLogi) using (var s = new LogiSession(bus, d)) { s.Prepare(); info = s.Info; v = s.Read(); cell = Power.Ask(s); }
                     else if (d.Keeps) using (var s = Session(d)) { s.Prepare(); v = s.Read(); info = s.Info; v = Recall(info, v); hm = hh = info.Toggles.Length > 0; cell = Power.Ask(s); }
-                    else using (var s = new MouseSession(bus, d)) { s.Prepare(); info = new MouseInfo(); v = s.Values(); hm = s.HasMotion; hh = s.HasHyper; cell = Power.Ask(s); }
+                    else using (var s = new MouseSession(bus, d)) { s.Prepare(); v = s.Values(); info = s.Info; hm = s.HasMotion; hh = s.HasHyper; cell = Power.Ask(s); }
                     o.Dev = d; o.Ready = true; o.Asleep = false; o.Power = cell ?? (d.IsShark ? Items.Where(i => i.Id == d.Id).Select(i => i.Power).FirstOrDefault() : null); o.View = info.View && info.Url != null; o.Name = info.Name; o.Url = info.Url; o.Art = info.Photo ? "mouse.png" : null; o.Status = d.IsShark || !info.Readable ? (Msg)"연결됨 · 현재 값을 읽을 수 없는 모델" : L.M("연결됨 · {0} DPI", v.DPI.ToString("N0"));
                     return new Found { Item = o, Use = () =>
                     {
@@ -381,7 +381,7 @@ namespace Hayen
         }
 
         // ---- mouse ----
-        public void Edit(MouseProfile p) { if (Ms == null) return; p.DPI = Info.Snap(p.DPI); Draft = p; Say(Dirty ? "변경 사항을 적용하면 실제 장비에 반영됩니다." : "장치에서 확인한 설정"); Tell(); }
+        public void Edit(MouseProfile p) { if (Ms == null) return; p.DPI = Info.Snap(p.DPI); Draft = Info.Fill(p, Draft); Say(Dirty ? "변경 사항을 적용하면 실제 장비에 반영됩니다." : "장치에서 확인한 설정"); Tell(); }
         public Task ReadMouse()
         {
             var d = Ms; if (d == null || IsShark) return Task.FromResult(0); bool logi = IsLogi;
@@ -391,7 +391,7 @@ namespace Hayen
                     catch (Exception e) { return () => { Ms = null; MsStatus = "장치 응답 없음"; Say(e.Message, true); }; }
                 if (d.Keeps) try { using (var s = Session(d)) { s.Prepare(); var v = s.Read(); var i = s.Info; v = Recall(i, v); var c = Power.Ask(s); return () => { Base = Draft = v; Charge(d, c); Info = i; HasMotion = HasHyper = i.Toggles.Length > 0; Say("현재 하드웨어 설정 읽기 완료"); }; } }
                     catch (Exception e) { return () => { Ms = null; MsStatus = "장치 응답 없음"; Say(e.Message, true); }; }
-                try { using (var s = new MouseSession(bus, d)) { s.Prepare(); var v = s.Values(); var c = Power.Ask(s); return () => { Base = Draft = v; Charge(d, c); HasMotion = s.HasMotion; HasHyper = s.HasHyper; Say("현재 하드웨어 설정 읽기 완료"); }; } }
+                try { using (var s = new MouseSession(bus, d)) { s.Prepare(); var v = s.Values(); var i = s.Info; var c = Power.Ask(s); return () => { Base = Draft = v; Info = i; Charge(d, c); HasMotion = s.HasMotion; HasHyper = s.HasHyper; Say("현재 하드웨어 설정 읽기 완료"); }; } }
                 catch (Exception e) { return () => { Ms = null; MsStatus = "장치 응답 없음"; Say(e.Message, true); }; }
             });
         }
@@ -441,7 +441,7 @@ namespace Hayen
         }
         // mice that cannot be read: what was sent last stands in for the current values
         string LastFile(MouseInfo i) { return Path.Combine(dir, i.Trust + "-last.json"); } bool Sent(MouseInfo i) { return File.Exists(LastFile(i)); }
-        MouseProfile Recall(MouseInfo i, MouseProfile v) { if (!i.Readable) try { var p = new JavaScriptSerializer().Deserialize<MouseProfile>(File.ReadAllText(LastFile(i))); if (i.Fits(p)) return p; } catch { } return v; }
+        MouseProfile Recall(MouseInfo i, MouseProfile v) { if (!i.Readable) try { var p = new JavaScriptSerializer().Deserialize<MouseProfile>(File.ReadAllText(LastFile(i))); p = i.Fill(p, v); if (i.Fits(p)) return p; } catch { } return v; }
         async Task ApplyBlind()
         {
             var d = Ms; var want = Draft; var now = Base; var info = Info; if (!await Ask(Info.Name, "이 마우스는 현재 설정을 읽을 수 없습니다. 화면에 표시된 값을 모두 보낼까요? 이전 값으로 자동 복구할 수 없고, 적용 결과도 앱에서 확인할 수 없습니다.", "적용")) return;
@@ -497,7 +497,7 @@ namespace Hayen
             if (Ms == null) return; string t = null; try { t = File.ReadAllText(MouseFile); } catch { }
             if (t == null) { Say("저장된 프로필 없음", true); Tell(); return; }
             var p = new MouseProfile(); bool ok = false;
-            try { p = new JavaScriptSerializer().Deserialize<MouseProfile>(t); ok = Info.Fits(p) && p.DPI % 50 == 0 || (IsLogi || Keeps) && Info.Fits(p); } catch { }
+            try { p = Info.Fill(new JavaScriptSerializer().Deserialize<MouseProfile>(t), Base); ok = Info.Fits(p) && p.DPI % 50 == 0 || (IsLogi || Keeps) && Info.Fits(p); } catch { }
             if (!ok) Say("프로필 값이 올바르지 않습니다.", true);
             else { if (!HasMotion) p.Motion = Base.Motion; if (!HasHyper) p.Hyper = Base.Hyper; if (Keeps) { if (Info.Lods == null) p.LOD = Base.LOD; if (Info.Toggles.Length == 0) p.Snap = Base.Snap; } Draft = p; Say("프로필 불러오기 완료 · 적용 버튼으로 장치에 반영"); }
             Tell();

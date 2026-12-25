@@ -31,7 +31,8 @@ namespace Hayen
             var d = Ask(0, 0x41).Skip(7).Take(9).ToList(); if (stage > 3) { Ask(0x0A, 0x40); d.AddRange(Ask(0, 0x42).Skip(6).Take(10)); } // the question in between makes sure the second part is not the first one again
             int v = d[2 * stage] | d[2 * stage + 1] << 8; X = Y = v >= 30000 ? v : (v + 1) * 50; if (X > 42000) throw new Refused();
             var p = new MouseProfile { DPI = X, Polling = Rates[rate], LOD = s[9] - 1, Snap = (s[11] & 1) != 0, Hyper = (s[11] & 0x10) != 0, Motion = (s[11] & 0x20) != 0 };
-            Describe("bytech-float88", false, new int[0], new int[0], p.Polling, new[] { "Low", "High" }, Three, true); return p;
+            Describe("bytech-float88", false, new int[0], new int[0], p.Polling, new[] { "Low", "High" }, Three, true);
+            Offer("mode", s[11] >> 6, new[] { 0, 1, 2 }, null, new[] { "Normal", "High Speed", "Game" }); Offer("glass", s[11] >> 1 & 1, Extra.OffOn, null); Offer("debounce", s[10], Extra.Range(0, 60), null); Offer("sleep", s[14] * 30, Extra.Range(30, 1800, 30), null); return p;
         }
         /// <summary>E4 is how a full battery is told. The mouse does not say whether it charges.</summary>
         public override Power Battery() { int v = Ask(2, 0x81)[6]; return Power.Of(v == 0xE4 ? 100 : v); }
@@ -41,7 +42,7 @@ namespace Hayen
     /// <summary>A simulated Float 88.</summary>
     public class SimBytech : IFake
     {
-        public int Pid = 0x1014; public bool On = true; public byte Rate = 0x34, Stage = 0x26, Lod = 2, Flags = 0x21, Cell = 82; public int[] Stages = { 7, 15, 31, 63, 127, 42000 }; public List<string> Log = new List<string>();
+        public int Pid = 0x1014; public bool On = true; public byte Rate = 0x34, Stage = 0x26, Lod = 2, Flags = 0x21, Cell = 82, Bounce = 2, Rest = 4; public int[] Stages = { 7, 15, 31, 63, 127, 42000 }; public List<string> Log = new List<string>();
         public Device Device { get { return new Device { Path = "sim-bytech", Name = "IPI", Vendor = 0x372E, Product = Pid, Page = 0xFF00, Usage = 1, Feature = 64 }; } } public IPipe Open() { return new P { s = this }; }
         class P : IPipe
         {
@@ -50,7 +51,7 @@ namespace Hayen
             public bool SetFeature(byte[] m)
             {
                 s.Log.Add(BitConverter.ToString(m, 0, 8)); if (m.Length != 64 || m[0] != 3 || m[1] != (byte)m.Skip(2).Sum(x => x)) return false; last = s.On ? last : (byte[])m.Clone(); if (!s.On) return true; var r = new byte[64]; r[0] = 3; r[2] = 0x50; r[4] = m[4];
-                if (m[4] == 0x0A) new byte[] { s.Rate, s.Stage, s.Lod, 2, s.Flags }.CopyTo(r, 7); else if (m[4] == 2) { if (m[6] != 0x81) return true; r[6] = s.Cell; } else { var all = s.Stages.SelectMany(v => new[] { (byte)v, (byte)(v >> 8) }).Concat(new byte[10]).ToArray(); if (m[6] == 0x41) Array.Copy(all, 0, r, 7, 9); else Array.Copy(all, 9, r, 6, 10); } next = r; return true;
+                if (m[4] == 0x0A) new byte[] { s.Rate, s.Stage, s.Lod, s.Bounce, s.Flags, 0, 0, s.Rest }.CopyTo(r, 7); else if (m[4] == 2) { if (m[6] != 0x81) return true; r[6] = s.Cell; } else { var all = s.Stages.SelectMany(v => new[] { (byte)v, (byte)(v >> 8) }).Concat(new byte[10]).ToArray(); if (m[6] == 0x41) Array.Copy(all, 0, r, 7, 9); else Array.Copy(all, 9, r, 6, 10); } next = r; return true;
             }
         }
     }

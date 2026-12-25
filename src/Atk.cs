@@ -83,13 +83,16 @@ namespace Hayen
         /// <summary>Sends a request and waits for the reply that belongs to it. Other reports on the interface are skipped.</summary>
         byte[] Trade(byte[] q, int ms, Func<byte[], bool> mine)
         {
-            for (int n = 0; n < 2; n++)
+            if (quick) ms = 200; for (int n = 0; n < (quick ? 1 : 2); n++)
             {
                 pipe.Write(q); var until = DateTime.UtcNow.AddMilliseconds(ms);
                 for (int i = 0; i < 400; i++) { int left = (int)(until - DateTime.UtcNow).TotalMilliseconds; if (left <= 0) break; byte[] r; try { r = pipe.Read(dev.Input, left); } catch { break; } if (r[0] == 8 && mine(r)) return r; }
             }
             throw new Exception("마우스 응답 없음");
         }
+        bool quick; readonly HashSet<int> sure = new HashSet<int>();
+        /// <summary>Asks for something the mouse may not have: once and briefly, unless it has answered before. Null when there is no answer.</summary>
+        byte[] Maybe(int key, Func<byte[]> ask) { quick = !sure.Contains(key); try { var r = ask(); sure.Add(key); return r; } catch { return null; } finally { quick = false; } }
         byte[] Row(byte cmd, int at, int len, byte[] data)
         {
             var q = new byte[dev.Output]; q[0] = 8; q[1] = cmd; q[3] = (byte)(at >> 8); q[4] = (byte)at; q[5] = (byte)len; if (data != null) data.CopyTo(q, 6); q[16] = (byte)(0x55 - q.Take(16).Sum(x => x)); return q; // all 17 bytes add up to 0x55
@@ -99,7 +102,7 @@ namespace Hayen
         byte[] Get(int at, int len) { return Trade(Row(8, at, len, null), 600, r => Sound(r) && r[1] == 8 && r[2] == 0 && r[3] == (byte)(at >> 8) && r[4] == (byte)at && r[5] >= len).Skip(6).Take(len).ToArray(); }
         void Put(int at, params byte[] data)
         {
-            if (!(at == 0 && data.Length == 2 || at == 10 && data.Length == 2 || at >= 12 && at < 44 && at % 4 == 0 && data.Length == 4 || model.Wide && at >= Far && at < Far + 48 && (at - Far) % 6 == 0 && data.Length == 6 || at == 0xA9 && data.Length == 10)) throw new Exception("Command not allowed");
+            if (!(at == 0 && data.Length == 2 || at == 10 && data.Length == 2 || at >= 12 && at < 44 && at % 4 == 0 && data.Length == 4 || model.Wide && at >= Far && at < Far + 48 && (at - Far) % 6 == 0 && data.Length == 6 || at == 0xA9 && data.Length == 10 || (model.Direct ? data.Length == 2 && Cells.Contains(at) : at == 0xB5 && data.Length == 6 || at == 0xBD && data.Length == 4))) throw new Exception("Command not allowed");
             pipe.Write(Row(7, at, data.Length, data)); Settle.For(at == 0 ? 120 : 40); if (!Get(at, data.Length).SequenceEqual(data)) throw new Exception("설정 적용 확인 실패");
         }
         static byte[] Pair(int v) { return new[] { (byte)v, (byte)(0x55 - v) }; }
@@ -152,19 +155,20 @@ namespace Hayen
         int[] lods; int x, y; bool toggles;
         public MouseProfile Read()
         {
+            extras.Clear();
             if (model.Known && (model.Tried || model.Direct)) return Values(); try { return Values(); } catch { throw new Unknown(model.Name); } // a mouse nobody has checked: show its values only if all of them make sense
         }
         MouseProfile Values()
         {
-            var p = new MouseProfile(); int lod, a, b, c; profile = Bank(); int rate;
+            var p = new MouseProfile(); int lod, a, b, c; byte[] head, row = null; profile = Bank(); int rate;
             if (v2)
             {
-                var s = Config(); rate = Array.IndexOf(Code2, s[2]); lod = s[5] + 1; a = s[6]; b = s[8]; c = s[7]; var h = Memory(1, 2); stage = h[0]; if (h[1] < 1 || h[1] > 8 || stage >= h[1]) throw new Exception("DPI 단계 미확인"); var d = Memory(3 + stage * 8, 4); x = d[0] | d[1] << 8; y = d[2] | d[3] << 8;
+                var s = head = Config(); rate = Array.IndexOf(Code2, s[2]); lod = s[5] + 1; a = s[6]; b = s[8]; c = s[7]; var h = Memory(1, 2); stage = h[0]; if (h[1] < 1 || h[1] > 8 || stage >= h[1]) throw new Exception("DPI 단계 미확인"); var d = Memory(3 + stage * 8, 4); x = d[0] | d[1] << 8; y = d[2] | d[3] << 8;
             }
             else
             {
-                var s = Get(0, 10); int r = Value(s, 0), n = Value(s, 2); if (model.Slow && r == 0x10) r = 1; /* the 1K receiver writes 1000 Hz this way too */  rate = r < 0 ? -1 : Array.IndexOf(Code1, (byte)r); stage = Value(s, 4); if (n < 1 || n > 8 || stage < 0 || stage >= n) throw new Exception("DPI 단계 미확인");
-                var d = model.Wide ? Get(Far + stage * 6, 6) : Get(12 + stage * 4, 4); if ((d.Sum(v => v) & 255) != 0x55) throw new Exception("DPI 값 미확인"); if (model.Wide) { x = Fine(d[0], d[1], d[4] & 15); y = Fine(d[2], d[3], d[4] >> 4); } else { x = Dpi(d[0], d[2] & 15); y = Dpi(d[1], d[2] >> 4); } lod = Value(Get(10, 2), 0); var e = Get(0xA9, 10); a = Value(e, 2); b = Value(e, 8); c = Value(e, 6);
+                var s = head = Get(0, 10); int r = Value(s, 0), n = Value(s, 2); if (model.Slow && r == 0x10) r = 1; /* the 1K receiver writes 1000 Hz this way too */  rate = r < 0 ? -1 : Array.IndexOf(Code1, (byte)r); stage = Value(s, 4); if (n < 1 || n > 8 || stage < 0 || stage >= n) throw new Exception("DPI 단계 미확인");
+                var d = model.Wide ? Get(Far + stage * 6, 6) : Get(12 + stage * 4, 4); if ((d.Sum(v => v) & 255) != 0x55) throw new Exception("DPI 값 미확인"); if (model.Wide) { x = Fine(d[0], d[1], d[4] & 15); y = Fine(d[2], d[3], d[4] >> 4); } else { x = Dpi(d[0], d[2] & 15); y = Dpi(d[1], d[2] >> 4); } lod = Value(Get(10, 2), 0); var e = row = Get(0xA9, 10); a = Value(e, 2); b = Value(e, 8); c = Value(e, 6);
             }
             if (rate < 0) throw new Exception("폴링레이트 미확인"); if (Bank() != profile) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.");
             p.Polling = Hz[rate]; p.DPI = x; lods = model.Lods ?? (model.Wide ? new int[0] : model.Low ? new[] { 3, 1, 2 } : new[] { 1, 2 }); if (!lods.Contains(lod)) lods = null; else p.LOD = Array.IndexOf(lods, lod); // an unmapped level cannot be put back, so it is not offered
@@ -172,8 +176,70 @@ namespace Hayen
             int most = model.Known && model.Rate == 0 ? 1000 : model.Rate, top = !air ? most : Math.Min(most, R8.Contains(dev.Product) ? 8000 : R4.Contains(dev.Product) ? 4000 : 1000); if (!air) top = Math.Min(top, 1000); if (!model.Known || model.Direct) top = model.Rate; top = Math.Max(top, p.Polling);
             var dpis = Steps(model); if ((model.Wide || model.Se) && x >= 50 && x <= 60000) dpis = dpis.Union(new[] { x }).OrderBy(v => v).ToArray(); if (!dpis.Contains(x)) throw new Exception("DPI 값 미확인"); // the 3955 takes any whole number
             Info = new MouseInfo { Kind = "atk " + (model.Direct ? dev.Product : 0) + "," + cid + "," + mid + (v2 ? "b" : "a") + top + (lods == null ? 0 : lods.Length) + toggles, Name = model.Name, Url = model.Url, Photo = false, Safe = model.Safe, View = !model.Known, Sub = model.Known ? "값을 바꾼 뒤 적용을 누르면 실제 마우스에 반영됩니다." : "이 모델은 현재 값 보기만 됩니다. 센서 정보로 해석한 값이라 실제와 다를 수 있습니다.", Trust = Pulsar(dev) ? "pulsar-" + cid + "-" + mid : model.Direct ? "compx-" + dev.Product.ToString("x4") + (cid + mid > 0 ? "-" + cid + "-" + mid : "") : "atk-" + (v2 ? 2 : 1) + "-" + cid + "-" + mid, Allowed = dpis, Min = dpis[0], Max = dpis.Last(), Rates = model.Rate == 0 ? new[] { p.Polling } : Hz.Where(v => v <= top).ToArray(), Presets = new[] { 400, 800, 1600, 3200 }, Lods = lods == null ? null : lods.Select(v => lods.Length == 5 ? new[] { "0.7", "0.9", "1.2", "1.4", "1.6" }[v - 1] + " mm" : v == 3 ? "0.7 mm" : v + " mm").ToArray(), Toggles = toggles ? new[] { "Motion Sync", "Ripple", "Angle Snap" } : new string[0] };
-            return p;
+            if (v2) Newer(head); else if (model.Direct) Others(head, row); else Older(row); return extras.Put(p, Info);
         }
+
+        // ---- extra settings ----
+        readonly Extras extras = new Extras(); static readonly string[] Modes = { "Basic", "Competitive", "Competitive Max" };
+        static readonly int[] Naps = { 30, 60, 120, 300, 600, 1800 }, NapsR1 = { 30, 60, 120, 180, 300, 1200, 1500, 1800 }, NapsPulsar = { 10, 30, 60, 120, 300, 600, 1800 }, BounceR1 = { 0, 1, 2, 4, 8, 15, 20 };
+        /// <summary>Single settings the other makers keep as a value and its complement. Address 8 and E1 mean this on one model each.</summary>
+        IEnumerable<int> Cells { get { return new[] { 0xA9, 0xAD, 0xB5, 0xB7, 0xB9, 0xBD, 0xBF }.Concat(model.Name == "Scyrox V8S" ? new[] { 8 } : model.Name == "Attack Shark V2 Air" ? new[] { 0xE1 } : new int[0]); } }
+        static int Signed(int v) { return v > 127 ? v - 256 : v; }
+        /// <summary>Where any time in the given steps is allowed, the current one joins the list.</summary>
+        static int[] With(int[] list, int now, int min, int step) { return now >= min && now % step == 0 ? list.Union(new[] { now }).OrderBy(v => v).ToArray() : list; }
+        void Change(int at, int len, Action<byte[]> edit) { var b = Get(at, len); edit(b); Put(at, b); } // always from the row as it is now
+        /// <summary>The angle in degrees, or null when the row makes no sense. Switched off counts as 0.</summary>
+        int? Turn(byte[] b, int at, int on) { int d = Value(b, at), o = Value(b, on); if (d < 0 || o < 0 || o > 1 || Math.Abs(Signed(d)) > 30) return null; return o == 0 ? 0 : Signed(d); }
+
+        void Older(byte[] row)
+        {
+            // the R1 family has its own steps, and behind two of its receivers debounce takes another way that cannot be confirmed
+            bool atk = dev.Vendor == 0x373B, r1 = atk && dev.Product == 0x1085 || dev.Vendor == 0x3554 && new[] { 0xF58A, 0xF58C, 0xF58E, 0xF58F }.Contains(dev.Product), live = dev.Product == 0x1085 || dev.Product == 0xF58E, max = cid == 2 && (mid == 27 || mid == 28), top = cid == 1 && (mid == 3 || mid == 8), few = r1 && !live || cid == 2 && (mid == 39 || mid == 83);
+            bool one = cid == 1 && new[] { 6, 15, 37, 38 }.Contains(mid) || cid == 2 && mid == 132; int nap = Value(row, 4) * 10;
+            if (!r1 || !live) Offer("debounce", Value(row, 0), few ? BounceR1 : Extra.Range(one ? 1 : 0, top ? 20 : 15), v => Change(0xA9, 10, b => Pair(v).CopyTo(b, 0)));
+            Offer("sleep", nap, few ? NapsR1 : r1 ? Naps : With(Naps, nap, 10, 10), v => Change(0xA9, 10, b => Pair(v / 10).CopyTo(b, 4)));
+            bool three = atk && top, two = cid == 2 && (mid == 83 && atk || !atk && (max && (dev.Product == 0xF58A || dev.Product == 0xF58C) || mid == 32 && dev.Product == 0xF58F));
+            if (three || two) { var b5 = Maybe(0xB5, () => Get(0xB5, 6)); if (b5 != null) Offer(three ? "mode" : "comp", Value(b5, 4), three ? new[] { 0, 1, 2 } : Extra.OffOn, v => Change(0xB5, 6, b => Pair(v).CopyTo(b, 4)), three ? Modes : null); }
+            if (atk && cid == 1 && mid == 3) { var bd = Maybe(0xBD, () => Get(0xBD, 4)); var d = bd == null ? null : Turn(bd, 0, 2); if (d != null) Offer("angle", d.Value, Extra.Range(-30, 30), v => Put(0xBD, Pair(v & 255).Concat(Pair(v == 0 ? 0 : 1)).ToArray())); }
+            if (atk ? cid == 1 && mid == 3 && air : cid == 2 && (dev.Product == 0xF58A && (max || mid == 8) || dev.Product == 0xF58C && max || dev.Product == 0xF58F && mid == 32)) { var far = Maybe(0x17, Reach); if (far != null) Offer("range", far[0], Extra.OffOn, Reach); }
+        }
+        byte[] Reach() { return Trade(Row(0x17, 0, 0, null), 600, r => Sound(r) && r[1] == 0x17 && r[2] == 0 && r[5] >= 1).Skip(6).Take(1).ToArray(); }
+        /// <summary>Long range is told to the radio and takes a moment.</summary>
+        void Reach(int on)
+        {
+            pipe.Write(Row(0x16, 0, 10, new[] { (byte)on })); for (int i = 0; i < 6; i++) { Settle.For(i == 0 ? 30 : 150); try { if (Reach()[0] == on) return; } catch { } } throw new Exception("설정 적용 확인 실패");
+        }
+
+        /// <summary>The other makers. Same addresses, but not every maker uses each of them the same way.</summary>
+        void Others(byte[] head, byte[] row)
+        {
+            Func<string, bool> by = s => model.Name.StartsWith(s); bool pulsar = Pulsar(dev), nordic = pulsar && dev.Vendor == 0x3554, scyrox = by("Scyrox"), shark = by("Attack Shark"), tee = by("Teevolution"), grava = by("GravaStar"), v8s = model.Name == "Scyrox V8S";
+            Offer("debounce", Value(row, 0), Extra.Range(0, scyrox && !v8s || by("VGN") ? 30 : tee || by("Zaopin") ? 20 : 15), v => Put(0xA9, Pair(v)));
+            if (by("Zaopin")) return; // keeps its other settings elsewhere
+            var b = Maybe(0xB5, () => Get(0xB5, 10)); int peak = b == null ? -1 : Value(b, 0);
+            // older Pulsar mice sleep by the second timer. Some makers' own tools always set both alike
+            int nap = nordic ? b == null ? -1 : Value(b, 2) * 10 : Value(row, 4) * 10; bool twin = pulsar || scyrox || shark || by("Fantech");
+            Offer("sleep", nap, grava ? new[] { 10, 30, 60, 120, 180, 300, 600, 900 } : scyrox || shark || by("LAMZU") || by("Redragon") ? With(new[] { 10, 30, 60, 300, 600, 1800 }, nap, 10, 10) : NapsPulsar, v => { if (!nordic) Put(0xAD, Pair(v / 10)); if (twin) Put(0xB7, Pair(v / 10)); });
+            if (v8s)
+            {
+                // 20,000 scans a second only work in competitive mode, so the two are one choice
+                int fast = head[8] == 0 ? 0 : Value(head, 8); if (fast >= 0 && fast < 2 && peak >= 0 && peak < 2) Offer("mode", peak == 0 ? 0 : 1 + fast, new[] { 0, 1, 2 }, v => { if (v < 2) Put(8, Pair(0)); Put(0xB5, Pair(v == 0 ? 0 : 1)); if (v == 2) Put(8, Pair(1)); }, new[] { "Basic", "Competitive", "Competitive 20K" });
+            }
+            else Offer(scyrox || shark ? "comp" : "perf", peak, Extra.OffOn, v => Put(0xB5, Pair(v)));
+            if (by("LAMZU") && b != null) Offer("hyper", Value(b, 4), Extra.OffOn, v => Put(0xB9, Pair(v)));
+            if (model.Name == "Attack Shark V2 Air") { var t = Maybe(0xE1, () => Get(0xE1, 2)); if (t != null) Offer("turbo", t[0] == 0 ? 0 : Value(t, 0), Extra.OffOn, v => Put(0xE1, Pair(v))); }
+            if ((scyrox || shark) && b != null) { var on = Maybe(0xBF, () => Get(0xBF, 2)); var d = on == null ? null : Turn(b.Skip(8).Concat(on).ToArray(), 0, 2); if (d != null) Offer("angle", d.Value, Extra.Range(-30, 30), v => { if (Value(Get(0xBF, 2), 0) != 1) Put(0xBF, Pair(1)); Put(0xBD, Pair(v & 255)); }); }
+        }
+
+        void Newer(byte[] c)
+        {
+            if (model.Known && mid == 8) return; // its settings are not confirmed
+            int nap = c[9] | c[10] << 8;
+            Offer("debounce", c[11], Extra.Range(model.Known && mid != 34 ? 1 : 0, 15), v => Tell(0x16, 3, 1, (byte)v)); Offer("sleep", nap, With(Naps, nap, 30, 1), v => Tell(0x15, 5, 2, (byte)v, (byte)(v >> 8)));
+            var m = Maybe(74, () => Memory(74, 1)); if (m != null) Offer("mode", m[0], model.Known && mid == 22 ? new[] { 0, 4 } : new[] { 0, 4, 5 }, v => Tell(0x1F, 3, 1, (byte)v), model.Known && mid == 22 ? Modes.Take(2).ToArray() : Modes);
+            if (cid == 1 && mid != 27 && mid != 28) { var far = Maybe(75, () => Memory(75, 1)); if (far != null) Offer("range", far[0], Extra.OffOn, null); } // these are all view only
+        }
+        void Offer(string key, int value, int[] values, Action<int> set, string[] names = null) { extras.Offer(key, value, values, set, names); }
         public static int[] Steps(Model m) { if (m.Coarse) return Enumerable.Range(2, m.Max / 100 - 1).Select(v => v * 100).ToArray(); if (m.Se) return Enumerable.Range(4, 197).Select(v => v * 50).Concat(Enumerable.Range(101, 80).Select(v => v * 100)).ToArray(); if (m.Om) return Enumerable.Range(1, 1000).Select(v => v * 10).Concat(Enumerable.Range(101, 200).Select(v => v * 100)).Concat(Enumerable.Range(151, 75).Select(v => v * 200)).ToArray(); int fine = m.Ultra ? 10 : 50; var l = new List<int>(); for (int v = m.Min; v <= m.Max; v += v < 10000 ? fine : v < 30000 ? 50 : 100) l.Add(v); return l.ToArray(); }
         // The 3395SE skips these codes: every step after one of them is counted one lower than its code.
         static readonly int[] Gaps = { 7, 13, 20, 26, 33, 40, 46, 53, 60, 66, 73, 80, 86, 93, 100, 106, 113, 120, 126, 133, 140, 146, 153, 160, 166, 173, 180, 186, 193, 200, 206, 213, 220, 226, 233 };
@@ -193,12 +259,13 @@ namespace Hayen
         /// <summary>Writes what changed, checks each value, then has the mouse keep it.</summary>
         public void Apply(MouseProfile w, MouseProfile now)
         {
-            if (!model.Known) throw new Exception("Command not allowed"); if (!Info.Fits(w)) throw new Exception("프로필 값이 올바르지 않습니다."); if (w.DPI != now.DPI && x != y) throw new Exception("가로와 세로 DPI가 다르게 설정된 마우스입니다. DPI는 공식 프로그램에서 바꾸세요."); Still();
+            if (!model.Known) throw new Exception("Command not allowed"); if (!Info.Fits(w)) throw new Exception("프로필 값이 올바르지 않습니다."); w = Info.Fill(w, now); if (w.DPI != now.DPI && x != y) throw new Exception("가로와 세로 DPI가 다르게 설정된 마우스입니다. DPI는 공식 프로그램에서 바꾸세요."); Still();
             if (v2) { Second2(w, now); return; }
             if (w.Polling != now.Polling) Put(0, Pair(Code1[Array.IndexOf(Hz, w.Polling)]));
             if (w.DPI != now.DPI) { if (Value(Get(0, 10), 4) != stage) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요."); Put(model.Wide ? Far + stage * 6 : 12 + stage * 4, Stage(w.DPI)); }
             if (lods != null && w.LOD != now.LOD) Put(10, Pair(lods[w.LOD]));
             if (toggles && (w.Motion != now.Motion || w.Hyper != now.Hyper || w.Snap != now.Snap)) { var e = Get(0xA9, 10); Pair(w.Motion ? 1 : 0).CopyTo(e, 2); Pair(w.Snap ? 1 : 0).CopyTo(e, 6); Pair(w.Hyper ? 1 : 0).CopyTo(e, 8); Put(0xA9, e); }
+            extras.Send(w, now);
             if (model.Direct) { if (Bank() != profile) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요."); } else Keep(); // the other makers' own tools write straight to storage
         }
         void Second2(MouseProfile w, MouseProfile now)
@@ -206,7 +273,7 @@ namespace Hayen
             if (w.Polling != now.Polling) Tell(1, 3, 1, Code2[Array.IndexOf(Hz, w.Polling)]);
             if (w.DPI != now.DPI) { if (Memory(1, 1)[0] != stage) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요."); var c = Memory(3 + stage * 8, 8); byte l = (byte)w.DPI, h = (byte)(w.DPI >> 8); Tell(2, 12, 10, (byte)stage, l, h, l, h, c[4], c[5], c[6], 0, 1); } // the stage keeps its colour
             if (lods != null && w.LOD != now.LOD) Tell(3, 4, 2, 0, (byte)(lods[w.LOD] - 1)); if (toggles) { if (w.Motion != now.Motion) Tell(0x0D, 3, 1, (byte)(w.Motion ? 1 : 0)); if (w.Snap != now.Snap) Tell(0x0B, 3, 1, (byte)(w.Snap ? 1 : 0)); if (w.Hyper != now.Hyper) Tell(0x0C, 3, 1, (byte)(w.Hyper ? 1 : 0)); }
-            Settle.For(60); if (Bank() != profile) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.");
+            extras.Send(w, now); Settle.For(60); if (Bank() != profile) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.");
         }
         void Switch(int to) { Trade(Row(0x0F, 0, 1, new[] { (byte)to }), 600, r => Sound(r) && r[1] == 0x0F && r[2] == 0); Settle.For(200); if (Bank() != to) throw new Exception("프로필 값 미확인"); }
         /// <summary>This generation stores a profile only when another one is selected: go to a neighbour and come back.</summary>
@@ -222,11 +289,11 @@ namespace Hayen
     {
         public class State
         {
-            public int Cell = 82, Plug; public bool Gated = true, V2, On = true, FailSwitch, Mute, Held, Offline, NoBank; public int Type = -1; public int Cid = 2, Mid = 54, Pid = 0x1040, Vendor = 0x373B, Bank; public byte[][] Live = new byte[4][], Flash = new byte[4][]; public byte[] Config = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 30, 0, 4, 0, 0, 0, 0, 0, 0 }, Mem = new byte[120]; public List<string> Log = new List<string>(); public byte Target = 255; public string Name = "Wireless Dongle";
+            public int Cell = 82, Plug, Far; public bool Gated = true, V2, On = true, FailSwitch, Mute, Held, Offline, NoBank; public int Type = -1; public int Cid = 2, Mid = 54, Pid = 0x1040, Vendor = 0x373B, Bank; public byte[][] Live = new byte[4][], Flash = new byte[4][]; public byte[] Config = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 30, 0, 4, 0, 0, 0, 0, 0, 0 }, Mem = new byte[120]; public List<string> Log = new List<string>(); public byte Target = 255; public string Name = "Wireless Dongle";
             public State(bool v2 = false)
             {
                 V2 = v2; Action<byte[], int, int> two = (m, at, v) => { m[at] = (byte)v; m[at + 1] = (byte)(0x55 - v); };
-                for (int b = 0; b < 4; b++) { var m = new byte[8192]; two(m, 0, 1); two(m, 2, 4); two(m, 4, 1); two(m, 10, 1); int i = 0; foreach (int n in new[] { 7, 15, 31, 63 }) { m[12 + i] = m[13 + i] = (byte)n; m[15 + i] = (byte)(0x55 - 2 * n); i += 4; } two(m, 0xA9, 4); two(m, 0xAB, 1); two(m, 0xAD, 6); two(m, 0xAF, 0); two(m, 0xB1, 0); int j = 0x1B00; foreach (int f in new[] { 500, 1600, 3200, 6400 }) { m[j] = m[j + 2] = (byte)(f - 1); m[j + 1] = m[j + 3] = (byte)(f - 1 >> 8); m[j + 5] = (byte)(0x55 - 2 * m[j] - 2 * m[j + 1]); j += 6; } Live[b] = m; Flash[b] = (byte[])m.Clone(); }
+                for (int b = 0; b < 4; b++) { var m = new byte[8192]; two(m, 0, 1); two(m, 2, 4); two(m, 4, 1); two(m, 10, 1); int i = 0; foreach (int n in new[] { 7, 15, 31, 63 }) { m[12 + i] = m[13 + i] = (byte)n; m[15 + i] = (byte)(0x55 - 2 * n); i += 4; } two(m, 0xA9, 4); two(m, 0xAB, 1); two(m, 0xAD, 6); two(m, 0xAF, 0); two(m, 0xB1, 0); two(m, 0xB5, 0); two(m, 0xB7, 12); two(m, 0xB9, 0); two(m, 0xBD, 0); two(m, 0xBF, 0); two(m, 0xE1, 0); int j = 0x1B00; foreach (int f in new[] { 500, 1600, 3200, 6400 }) { m[j] = m[j + 2] = (byte)(f - 1); m[j + 1] = m[j + 3] = (byte)(f - 1 >> 8); m[j + 5] = (byte)(0x55 - 2 * m[j] - 2 * m[j + 1]); j += 6; } Live[b] = m; Flash[b] = (byte[])m.Clone(); }
                 if (v2) { Cid = 2; Mid = 34; Pid = 0x1216; Mem[1] = 1; Mem[2] = 8; int i = 3; foreach (int d in new[] { 400, 800, 1600 }) { Mem[i] = Mem[i + 2] = (byte)d; Mem[i + 1] = Mem[i + 3] = (byte)(d >> 8); Mem[i + 4] = 10; Mem[i + 5] = 20; Mem[i + 6] = 30; i += 8; } }
             }
             public Device Device { get { return new Device { Path = "sim-atk", Name = Name, Vendor = Vendor, Product = Pid, Page = V2 ? 0xFF05 : 0xFF02, Usage = 2, Input = V2 ? 64 : 17, Output = V2 ? 64 : 17 }; } }
@@ -239,7 +306,7 @@ namespace Hayen
             s.Log.Add(BitConverter.ToString(m, 0, 17)); if (!s.On) return; if (s.V2) { Newer(m); return; } if (m.Length != 17 || m[0] != 8 || (m.Sum(x => x) & 255) != 0x55) return;
             var r = new byte[17]; Array.Copy(m, r, 6); int at = m[3] << 8 | m[4]; var bank = s.Live[s.Bank]; q.Enqueue(new byte[17]); // an unrelated report first
             if (s.Type >= 0 && m[1] == 1) { r[10] = (byte)s.Cid; r[11] = (byte)s.Mid; r[12] = (byte)s.Type; } else if (s.Type >= 0 && m[1] == 3) { s.Held = m[6] == 1; r[6] = (byte)(s.Offline ? 0 : 1); } else if (s.Type >= 0 && s.Gated && !s.Held || s.NoBank && m[1] == 0x0E || m[1] == 0x10 && s.Mute) return; else if (m[1] == 8) Array.Copy(bank, at, r, 6, m[5]); else if (m[1] == 7) { Array.Copy(m, 6, bank, at, m[5]); Array.Copy(m, 6, r, 6, m[5]); } else if (m[1] == 0x10) { r[5] = 2; r[6] = (byte)s.Cid; r[7] = (byte)s.Mid; } else if (m[1] == 0x0E) { r[5] = 1; r[6] = (byte)s.Bank; }
-            else if (m[1] == 4) { r[5] = 2; r[6] = (byte)s.Cell; r[7] = (byte)s.Plug; } else if (m[1] == 0x0F) { if (s.FailSwitch) return; s.Flash[s.Bank] = (byte[])bank.Clone(); s.Bank = m[6]; } else return;
+            else if (m[1] == 4) { r[5] = 2; r[6] = (byte)s.Cell; r[7] = (byte)s.Plug; } else if (m[1] == 0x0F) { if (s.FailSwitch) return; s.Flash[s.Bank] = (byte[])bank.Clone(); s.Bank = m[6]; } else if (m[1] == 0x17 && s.Far >= 0) { r[5] = 1; r[6] = (byte)s.Far; } else if (m[1] == 0x16 && s.Far >= 0 && m[5] == 10) s.Far = m[6]; else return;
             r[16] = (byte)(0x55 - r.Take(16).Sum(x => x)); q.Enqueue(r);
         }
         void Newer(byte[] m)
@@ -247,7 +314,7 @@ namespace Hayen
             if (m.Length != 64 || m[0] != 8 || m[2] != 0x72 || m[1] != (byte)m.Skip(2).Sum(x => x)) return; var note = new byte[64]; note[0] = 8; note[1] = 0x72; note[2] = 0x73; note[5] = m[6]; q.Enqueue(note);
             var r = new byte[64]; r[0] = 8; r[1] = 0x72; r[4] = s.Target == 255 ? m[5] : s.Target; r[5] = m[6]; Action<byte[]> put = b => { r[6] = (byte)b.Length; b.CopyTo(r, 7); };
             if (m[6] == 0x4A) put(new byte[] { 0, (byte)s.Cid, (byte)s.Mid, (byte)(s.Mid >> 8), 0, 0 }); else if (m[6] == 7) put(new byte[] { (byte)s.Cell, 0xC6, 0x0F }); else if (m[6] == 0x0F) put(new[] { (byte)s.Plug }); else if (m[6] == 9) put(s.Config); else if (m[6] == 0x17) put(m.Skip(8).Take(3).Concat(s.Mem.Skip(m[8]).Take(m[10])).ToArray());
-            else if (m[6] == 1) s.Config[2] = m[8]; else if (m[6] == 3) s.Config[5] = m[9]; else if (m[6] == 0x0D) s.Config[6] = m[8]; else if (m[6] == 0x0B) s.Config[7] = m[8]; else if (m[6] == 0x0C) s.Config[8] = m[8]; else if (m[6] == 2) { Array.Copy(m, 9, s.Mem, 3 + m[8] * 8, 7); if (m[17] == 1) s.Mem[1] = m[8]; } else r[2] = 0xFF;
+            else if (m[6] == 1) s.Config[2] = m[8]; else if (m[6] == 3) s.Config[5] = m[9]; else if (m[6] == 0x15) { s.Config[9] = m[8]; s.Config[10] = m[9]; } else if (m[6] == 0x16) s.Config[11] = m[8]; else if (m[6] == 0x1F) s.Mem[74] = m[8]; else if (m[6] == 0x0D) s.Config[6] = m[8]; else if (m[6] == 0x0B) s.Config[7] = m[8]; else if (m[6] == 0x0C) s.Config[8] = m[8]; else if (m[6] == 2) { Array.Copy(m, 9, s.Mem, 3 + m[8] * 8, 7); if (m[17] == 1) s.Mem[1] = m[8]; } else r[2] = 0xFF;
             q.Enqueue(r);
         }
     }

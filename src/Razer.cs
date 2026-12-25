@@ -7,7 +7,7 @@ using System.Threading;
 namespace Hayen
 {
     /// <summary>
-    /// Razer mice: one 90-byte feature report each way, on the pointer interface itself. Only DPI and polling rate are touched.
+    /// Razer mice: one 90-byte feature report each way, on the pointer interface itself. Only DPI, polling rate and sleep time are touched.
     /// Nothing in the exchange says what a model can do, so a table does. A mouse that does not answer as the table says is left alone.
     /// </summary>
     public class RazerSession : IMouse, IPowered
@@ -28,12 +28,12 @@ namespace Hayen
         /// <summary>b[0] is the report number; then status, answer id, size at 6, class at 7, command at 8, values from 9, check at 89.</summary>
         byte[] Send(byte id, byte group, byte command, byte size, params byte[] values)
         {
-            bool read = command >= 0x80; if (!read && !(group == 4 && command == 5 && size == 7 || group == 0 && command == 5 && size == 1 || group == 0 && command == 0x40 && size == 2)) throw new Exception("Command not allowed");
+            bool read = command >= 0x80; if (!read && !(group == 4 && command == 5 && size == 7 || group == 0 && command == 5 && size == 1 || group == 0 && command == 0x40 && size == 2 || group == 7 && command == 3 && size == 2)) throw new Exception("Command not allowed");
             var q = new byte[91]; q[2] = id; q[6] = size; q[7] = group; q[8] = command; values.CopyTo(q, 9); q[89] = Check(q);
-            for (int n = 0; n < (read ? 3 : 1); n++) // a change is sent once; reading back tells whether it took
+            for (int n = 0; n < (read && !quick ? 3 : 1); n++) // a change is sent once; reading back tells whether it took
             {
                 if (!pipe.SetFeature(q)) throw new Exception("Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 다시 시도하세요.");
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < (quick ? 4 : 8); i++)
                 {
                     Settle.For(i < 2 ? 20 : 60); var r = new byte[91]; if (!pipe.GetFeature(r) || r[89] != Check(r) || r[7] != group || r[8] != command || r[1] < 2) continue; // busy, garbled, or the answer to something else
                     if (r[1] == 2) return r.Skip(9).Take(Math.Max(size, r[6])).ToArray(); if (r[1] == 4) break; throw new Refused(); // 4: the receiver got nothing from the mouse
@@ -41,6 +41,12 @@ namespace Hayen
             }
             throw new Exception("마우스 응답 없음");
         }
+        bool quick, rests; readonly Extras extras = new Extras();
+        // wired halves of old wireless mice: no cell inside, so no sleep time either
+        static readonly int[] NoCell = { 0x24, 0x3E, 0x44, 0x59 };
+        bool Cell { get { return !NoCell.Contains(product) && Models.Values.Any(m => m.Air && m.Name == model.Name); } }
+        /// <summary>Seconds, high byte first. Asked once and briefly unless the mouse has answered before; 0 when it does not tell.</summary>
+        int Rest() { if (!Cell) return 0; quick = !rests; try { var r = Ask(7, 0x83, 2); rests = true; return r[0] << 8 | r[1]; } catch { return 0; } finally { quick = false; } }
         byte[] Ask(byte group, byte command, byte size, params byte[] values) { return Send(model.Id, group, command, size, values); }
 
         /// <summary>Only wireless models are asked, on their cable too. Some of them refuse the question about charging.</summary>
@@ -55,16 +61,17 @@ namespace Hayen
         {
             try
             {
-                ReadDpi(); int hz = ReadRate(); var rates = model.Fast ? new[] { 125, 500, 1000, 2000, 4000, 8000 } : new[] { 125, 500, 1000 }; if (hz == 0) throw new Refused(); rates = rates.Union(new[] { hz }).OrderBy(v => v).ToArray();
+                extras.Clear(); ReadDpi(); int hz = ReadRate(); var rates = model.Fast ? new[] { 125, 500, 1000, 2000, 4000, 8000 } : new[] { 125, 500, 1000 }; if (hz == 0) throw new Refused(); rates = rates.Union(new[] { hz }).OrderBy(v => v).ToArray();
                 var l = new List<int>(); for (int v = 100; v <= model.Max; v += 50) l.Add(v); var dpis = l.Union(new[] { x }).OrderBy(v => v).ToArray();
                 Info = new MouseInfo { Kind = "razer " + product + "," + string.Join(",", rates), Name = "Razer " + model.Name, Url = "https://www.razer.com/synapse-4", Photo = false, Safe = model.Safe, Trust = "razer-" + product.ToString("x4"), Allowed = dpis, Min = dpis[0], Max = dpis.Last(), Rates = rates, Presets = new[] { 400, 800, 1600, 3200 }.Where(v => v <= model.Max).ToArray(), Lods = null, Toggles = new string[0], Sub = "값을 바꾼 뒤 적용을 누르면 실제 마우스에 반영됩니다." };
-                return new MouseProfile { DPI = x, Polling = hz };
+                int rest = Rest(); var naps = Extra.Minutes(Extra.Range(1, 15)); if (rest >= 60 && rest <= 900) naps = naps.Union(new[] { rest }).OrderBy(v => v).ToArray(); // any second in between is allowed
+                extras.Offer("sleep", rest, naps, v => Ask(7, 3, 2, (byte)(v >> 8), (byte)v)); return extras.Put(new MouseProfile { DPI = x, Polling = hz }, Info);
             }
             catch (Refused) { throw new AtkSession.Unknown("Razer " + model.Name, "https://www.razer.com/synapse-4"); }
         }
         public void Apply(MouseProfile w, MouseProfile now)
         {
-            if (!Info.Fits(w)) throw new Exception("프로필 값이 올바르지 않습니다.");
+            if (!Info.Fits(w)) throw new Exception("프로필 값이 올바르지 않습니다."); w = Info.Fill(w, now);
             if (w.DPI != now.DPI)
             {
                 if (x != y) throw new Exception("가로와 세로 DPI가 다르게 설정된 마우스입니다. DPI는 공식 프로그램에서 바꾸세요."); byte h = (byte)(w.DPI >> 8), l = (byte)w.DPI;
@@ -76,6 +83,7 @@ namespace Hayen
                 else { byte n = (byte)(8000 / w.Polling); Ask(0, 0x40, 2, 0, n); if (product == 0xC1 || product == 0xB2) Send(0x1F, 0, 0x40, 2, 1, n); else if (product == 0xB3) Send(0xFF, 0, 0x40, 2, 1, n); } // these keep the rate only after a second message
                 Settle.For(200); if (ReadRate() != w.Polling) throw new Exception("설정 적용 확인 실패"); // the wireless link restarts for a moment
             }
+            extras.Send(w, now);
         }
     }
 
@@ -84,7 +92,7 @@ namespace Hayen
     {
         public class State
         {
-            public int Pid = 0xC1, X = 800, Y = 800, Rate = 1000, Pending, Cell = 209, Plug; public byte Id = 0x1F; public bool On = true, Blocked, Refuse, Deaf; public List<string> Log = new List<string>();
+            public int Pid = 0xC1, X = 800, Y = 800, Rate = 1000, Pending, Cell = 209, Plug, Rest = 300; public byte Id = 0x1F; public bool On = true, Blocked, Refuse, Deaf; public List<string> Log = new List<string>();
             public Device Device { get { return new Device { Path = "sim-razer", Name = "Razer Mouse", Vendor = 0x1532, Product = Pid, Page = 1, Usage = 2, Input = 9, Feature = 91 }; } }
         }
         readonly State s; byte[] last = new byte[91], next; int wait; public SimRazer(State s) { this.s = s; } public void Dispose() { } public void Write(byte[] r) { throw new Exception("not used"); } public byte[] Read(int n) { throw new Exception("not used"); } public byte[] Read(int n, int ms) { throw new Exception("not used"); }
@@ -95,6 +103,7 @@ namespace Hayen
             var r = (byte[])q.Clone(); r[1] = 2; int g = q[7], c = q[8]; bool old = s.Pid != 0xC1 && s.Pid != 0xB2 && s.Pid != 0xB3;
             if (!s.On) r[1] = 4; else if (s.Refuse) r[1] = 5;
             else if (g == 7 && c == 0x80) r[10] = (byte)s.Cell; else if (g == 7 && c == 0x84 && s.Plug >= 0) r[10] = (byte)s.Plug;
+            else if (g == 7 && c == 0x83 && s.Rest >= 0) { r[9] = (byte)(s.Rest >> 8); r[10] = (byte)s.Rest; } else if (g == 7 && c == 3 && s.Rest >= 0) { if (!s.Deaf) s.Rest = q[9] << 8 | q[10]; }
             else if (g == 4 && c == 0x85) { r[10] = (byte)(s.X >> 8); r[11] = (byte)s.X; r[12] = (byte)(s.Y >> 8); r[13] = (byte)s.Y; } else if (g == 4 && c == 5) { if (!s.Deaf) { s.X = q[10] << 8 | q[11]; s.Y = q[12] << 8 | q[13]; } }
             else if (g == 0 && c == 0x85 && old) r[9] = (byte)(1000 / s.Rate); else if (g == 0 && c == 5 && old) s.Rate = 1000 / q[9]; else if (g == 0 && c == 0xC0 && !old) r[10] = (byte)(8000 / s.Rate); else if (g == 0 && c == 0x40 && !old) { if (q[9] == 0) s.Pending = 8000 / q[10]; else if (s.Pending == 8000 / q[10]) s.Rate = s.Pending; } else r[1] = 5;
             r[89] = Sum(r); next = r; wait = 2; return true;

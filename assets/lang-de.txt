@@ -310,3 +310,67 @@ Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 �
 업데이트하지 못했습니다: {0}	Aktualisierung fehlgeschlagen: {0}
 자동으로 업데이트하지 못했습니다. 다운로드 페이지에서 직접 받을까요?	Die automatische Aktualisierung hat nicht geklappt. Stattdessen von der Download-Seite laden?
 업데이트 파일을 확인할 수 없습니다.	Die Aktualisierungsdatei konnte nicht überprüft werden.
+기본	Basis
+고급	Erweitert
+끄기	Aus
+{0}분	{0} Min.
+{0}분 {1}초	{0} Min. {1} s
+{0}초	{0} s
+센서	Sensor
+클릭	Klicks
+클릭 입력 지점	Klick-Auslösepunkt
+전원	Energie
+반응 속도를 우선합니다. 배터리를 더 씁니다.	Bevorzugt schnelle Reaktion. Verbraucht mehr Akku.
+스위치 신호를 읽는 방식입니다.	Wie das Schaltersignal gelesen wird.
+작을수록 살짝만 눌러도 클릭됩니다.	Je kleiner, desto leichter der Klick.
+작을수록 조금만 떼었다 눌러도 다시 클릭됩니다.	Je kleiner, desto früher ist der nächste Klick möglich.
+버튼을 이만큼 떼면 클릭이 끝납니다.	Der Klick endet nach diesem Rückweg.
+클릭할 때 느껴지는 진동의 세기입니다.	Stärke der Vibration beim Klicken.
+끝까지 떼지 않아도 다시 클릭할 수 있게 합니다.	Erneutes Klicken ohne vollständiges Loslassen.
+센서 성능 모드	Sensormodus
+센서가 움직임을 읽는 속도입니다. 높을수록 반응이 빠르고 배터리를 더 씁니다.	Wie schnell der Sensor liest. Höhere Modi reagieren schneller und brauchen mehr Akku.
+광학 엔진	Optische Engine
+센서가 바닥을 읽는 방식입니다.	Wie der Sensor die Oberfläche liest.
+최고 성능 유지	Höchste Leistung
+센서가 절전 상태로 내려가지 않게 합니다. 배터리를 더 씁니다.	Hält den Sensor vom Energiesparen ab. Verbraucht mehr Akku.
+경쟁 모드	Wettkampfmodus
+터보 모드	Turbomodus
+하이퍼 모드	Hyper-Modus
+장거리 모드	Reichweitenmodus
+수신기와 멀 때 연결을 안정적으로 유지합니다. 배터리를 더 씁니다.	Hält die Verbindung auch weit vom Empfänger stabil. Verbraucht mehr Akku.
+유리 모드	Glasmodus
+유리 위에서도 움직임을 읽게 합니다.	Ermöglicht die Nutzung auf Glas.
+센서 각도	Sensorwinkel
+마우스를 잡는 각도에 맞춰 움직임의 방향을 돌립니다.	Dreht die Bewegung passend zur Handhaltung.
+센서와 컴퓨터가 읽는 시점을 맞춥니다.	Gleicht Sensor und Computer zeitlich ab.
+높은 DPI에서 움직임의 떨림을 줄입니다.	Verringert Zittern bei hoher DPI.
+직선에 가까운 움직임을 곧게 펴 줍니다.	Begradigt fast gerade Bewegungen.
+흔들림 필터	Zitterfilter
+가만히 있을 때 생기는 작은 떨림을 없앱니다.	Entfernt kleines Zittern im Stillstand.
+슬램 클릭 방지	Aufsetzklick-Filter
+마우스를 세게 내려놓을 때 잘못 눌리는 것을 막습니다.	Verhindert Fehlklicks beim harten Aufsetzen.
+클릭 디바운스	Klick-Entprellung
+한 번 눌렀는데 두 번 눌리는 것을 막는 시간입니다. 짧을수록 빠릅니다.	Verhindert Doppelklicks durch einen Druck. Kürzer ist schneller.
+떼기 디바운스	Loslass-Entprellung
+버튼을 뗄 때 잘못된 신호를 거르는 시간입니다. 짧을수록 빠릅니다.	Filtert Fehlsignale beim Loslassen. Kürzer ist schneller.
+스위치 방식	Schaltermodus
+왼쪽 클릭 방식	Modus Linksklick
+오른쪽 클릭 방식	Modus Rechtsklick
+왼쪽 입력 지점	Auslösepunkt links
+오른쪽 입력 지점	Auslösepunkt rechts
+왼쪽 래피드 트리거 사용	Rapid Trigger links aktiv
+오른쪽 래피드 트리거 사용	Rapid Trigger rechts aktiv
+왼쪽 래피드 트리거	Rapid Trigger links
+오른쪽 래피드 트리거	Rapid Trigger rechts
+왼쪽 떼기 지점	Loslasspunkt links
+오른쪽 떼기 지점	Loslasspunkt rechts
+왼쪽 클릭 진동	Haptik links
+오른쪽 클릭 진동	Haptik rechts
+절전 시간	Ruhezustand nach
+움직이지 않을 때 절전에 들어가기까지의 시간입니다.	Zeit ohne Bewegung bis zum Ruhezustand.
+깊은 절전 시간	Tiefschlaf nach
+더 오래 쉬면 전원을 거의 끄기까지의 시간입니다.	Zeit, bis sich die Maus fast ausschaltet.
+마우스를 들었을 때 센서가 멈추는 높이입니다. 낮을수록 빨리 멈춥니다.	Höhe, ab der beim Anheben nicht mehr gelesen wird. Niedriger stoppt früher.
+마우스가 1초에 움직임을 알리는 횟수입니다. 높을수록 배터리를 더 씁니다.	Wie oft pro Sekunde Bewegung gemeldet wird. Höher braucht mehr Akku.
+손을 움직인 거리에 비해 포인터가 얼마나 멀리 가는지 정합니다.	Wie weit der Zeiger bei gleicher Handbewegung geht.
+클릭이 컴퓨터에 더 빨리 전달되게 합니다.	Klicks kommen schneller am Computer an.

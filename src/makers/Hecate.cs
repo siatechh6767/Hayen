@@ -38,12 +38,18 @@ namespace Hayen
             Talk(() => { head = Pieces(3, 34, 0, 24); if (head[6] < 1 || head[6] > 56) throw new Refused(); index = Ask(5, 1)[0]; if (index > 9) throw new Refused(); all = Pieces(5, 84, index * 86, head[6]); });
             if ((head[9] | head[10] << 8) != 13205 || head[11] == 0 || head[12] < 1 || head[12] > 7 || First == 0 || all[12] >= head[12] || all[Stage] == 0 || all[11] > 4) throw new Refused(); // 13205 is the sensor this was worked out for
             X = Y = First + (all[Stage + 2] | all[Stage + 3] << 8) * head[11]; if (X > 26000) throw new Refused(); var p = new MouseProfile { DPI = X, Polling = 125 << all[11] }; bool h = all[80] < 3; if (h) p.LOD = all[80];
-            Describe("hecate-g3m", true, Steps(First, 26000, head[11]), Rates, p.Polling, h ? new[] { "Low", "Medium", "High" } : null); return p;
+            Describe("hecate-g3m", true, Steps(First, 26000, head[11]), Rates, p.Polling, h ? new[] { "Low", "Medium", "High" } : null);
+            Offer("ripple", all[82], Extra.OffOn, v => Change(82, v)); Offer("snap", all[78], Extra.OffOn, v => Change(78, v)); Offer("debounce", all[79] * 2 + 4, Extra.Range(4, 12, 2), v => Change(79, v / 2 - 2)); return p;
         }
+        void Change(int at, int v) { var b = (byte[])all.Clone(); b[at] = (byte)v; Store(b); }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
-            var b = (byte[])all.Clone(); if (w.DPI != now.DPI) { int v = (w.DPI - First) / head[11]; b[Stage + 2] = (byte)v; b[Stage + 3] = (byte)(v >> 8); } if (Info.Lods != null) b[80] = (byte)w.LOD; if (w.Polling != now.Polling) b[11] = (byte)Array.IndexOf(Rates, w.Polling); if (b.SequenceEqual(all)) return;
-            Talk(() => { if (b[11] != all[11]) Ask(0x29, 1, 0, new[] { b[11] }); for (int i = 0; i < 84; i += head[6]) { var part = b.Skip(i).Take(head[6]).ToArray(); Ask(6, part.Length, index * 86 + i, part); } }); // the running rate first, then the stored profile
+            var b = (byte[])all.Clone(); if (w.DPI != now.DPI) { int v = (w.DPI - First) / head[11]; b[Stage + 2] = (byte)v; b[Stage + 3] = (byte)(v >> 8); } if (Info.Lods != null) b[80] = (byte)w.LOD; if (w.Polling != now.Polling) b[11] = (byte)Array.IndexOf(Rates, w.Polling); Store(b);
+        }
+        void Store(byte[] b)
+        {
+            if (b.SequenceEqual(all)) return;
+            Talk(() => { if (b[11] != all[11]) Ask(0x29, 1, 0, new[] { b[11] }); for (int i = 0; i < 84; i += head[6]) { var part = b.Skip(i).Take(head[6]).ToArray(); Ask(6, part.Length, index * 86 + i, part); } }); all = b; // the running rate first, then the stored profile
         }
     }
 

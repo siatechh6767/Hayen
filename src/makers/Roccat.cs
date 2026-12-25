@@ -46,7 +46,8 @@ namespace Hayen
             if (!met) { try { Ask(0x90, 0); } catch { } met = true; } // the mouse refuses a bare request, which marks the start of the conversation
             block = Block(); int s = block[3]; if (block[0] < 1 || block[0] > 5 || block[1] > 3 || s > 4) throw new Refused(); X = Y = (block[4 + s * 2] | block[5 + s * 2] << 8) * 50; if (X < 50 || X > 19000) throw new Refused();
             bool high = block[14] == 6 || block[14] == 7; // 8 is the owner's own calibration: not offered, so that it stays
-            var p = new MouseProfile { DPI = X, Polling = Rates[block[1]], LOD = high ? block[14] - 6 : 0 }; Describe("roccat-" + dev.Product.ToString("x4"), false, Steps(50, 19000, 50), Rates, p.Polling, high ? new[] { "Low", "High" } : null); return p;
+            var p = new MouseProfile { DPI = X, Polling = Rates[block[1]], LOD = high ? block[14] - 6 : 0 }; Describe("roccat-" + dev.Product.ToString("x4"), false, Steps(50, 19000, 50), Rates, p.Polling, high ? new[] { "Low", "High" } : null);
+            Offer("snap", block[2], Extra.OffOn, v => { var b = (byte[])block.Clone(); b[2] = (byte)v; Store(b); }); Offer("debounce", block[19], Extra.Range(0, 10), v => { var b = (byte[])block.Clone(); b[19] = (byte)v; Store(b); }); return p; // of the profile in use, like everything else here
         }
         public override Power Battery()
         {
@@ -57,9 +58,12 @@ namespace Hayen
         static bool Alike(byte[] a, byte[] b) { return a.Where((v, i) => (i == 16 ? (v ^ b[i]) & 0x7F : v ^ b[i]) != 0).Count() == 0; }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
-            var b = (byte[])block.Clone(); var old = block; int at = 4 + b[3] * 2, v = w.DPI / 50; if (w.DPI != now.DPI) { b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); } if (w.Polling != now.Polling) b[1] = (byte)Array.IndexOf(Rates, w.Polling); if (Info.Lods != null && w.LOD != now.LOD) b[14] = (byte)(w.LOD + 6);
-            var t = Ask(0x90, 0x11); if (t[3] != 25 || t[4] != 0) throw new Refused(); var entry = t.Skip(5 + (b[0] - 1) * 5).Take(5).ToArray(); if (entry[0] == 0) throw new Refused();
-            Put(entry, b); if (!Alike(Block(), b)) { Put(entry, old); throw new Exception("설정 적용 확인 실패"); }
+            var b = (byte[])block.Clone(); int at = 4 + b[3] * 2, v = w.DPI / 50; if (w.DPI != now.DPI) { b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); } if (w.Polling != now.Polling) b[1] = (byte)Array.IndexOf(Rates, w.Polling); if (Info.Lods != null && w.LOD != now.LOD) b[14] = (byte)(w.LOD + 6); if (!b.SequenceEqual(block)) Store(b);
+        }
+        void Store(byte[] b)
+        {
+            var old = block; var t = Ask(0x90, 0x11); if (t[3] != 25 || t[4] != 0) throw new Refused(); var entry = t.Skip(5 + (b[0] - 1) * 5).Take(5).ToArray(); if (entry[0] == 0) throw new Refused();
+            Put(entry, b); if (!Alike(Block(), b)) { Put(entry, old); throw new Exception("설정 적용 확인 실패"); } block = b;
         }
     }
 

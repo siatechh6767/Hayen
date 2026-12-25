@@ -12,7 +12,7 @@ $res = 'LiquidGlass.ps','dark0.jpg','dark1.jpg','dark2.jpg','light0.jpg','light1
   /r:PresentationCore.dll /r:PresentationFramework.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.Web.Extensions.dll $res (Get-ChildItem src\*.cs, src\makers\*.cs, src\halls\*.cs).FullName
 if ($LASTEXITCODE) { exit 1 }
 if ($Test) {
-  $core = 'Hid','Protocol','Shark','Logitech','Core','Catalog','Brands','Lang','Board','Fgg','Keychron','Deer','Sims','Atk','Razer','Makers','Halls','Update','Power' | ForEach-Object { "src\$_.cs" }; $core += (Get-ChildItem src\makers\*.cs, tools\makers\*.cs, src\halls\*.cs, tools\halls\*.cs).FullName
-  & $csc /nologo /utf8output /codepage:65001 /out:build\Tests.exe /r:System.Web.Extensions.dll tools\Tests.cs tools\BoardTests.cs tools\AtkTests.cs tools\MakerTests.cs tools\HallTests.cs tools\UpdateTests.cs tools\PowerTests.cs tools\TestResources.cs $core; if ($LASTEXITCODE) { exit 1 }; & build\Tests.exe; if ($LASTEXITCODE) { exit 1 }
+  $core = 'Hid','Protocol','Shark','Logitech','Core','Catalog','Brands','Lang','Board','Fgg','Keychron','Deer','Sims','Atk','Razer','Makers','Halls','Update','Power','Options' | ForEach-Object { "src\$_.cs" }; $core += (Get-ChildItem src\makers\*.cs, tools\makers\*.cs, src\halls\*.cs, tools\halls\*.cs).FullName
+  & $csc /nologo /utf8output /codepage:65001 /out:build\Tests.exe /r:System.Web.Extensions.dll tools\Tests.cs tools\BoardTests.cs tools\AtkTests.cs tools\MakerTests.cs tools\HallTests.cs tools\UpdateTests.cs tools\PowerTests.cs tools\ExtraTests.cs tools\LogiExtraTests.cs tools\TestResources.cs $core; if ($LASTEXITCODE) { exit 1 }; & build\Tests.exe; if ($LASTEXITCODE) { exit 1 }
 }
 Get-Item dist\Hayen.exe | Select-Object Name, Length

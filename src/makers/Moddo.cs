@@ -30,7 +30,7 @@ namespace Hayen
         static readonly int[] Rates = { 125, 500, 1000, 2000, 4000, 8000 }; byte[] sensor, system;
         static int Rate(int code) { if (code == 1 || code > 6) throw new Refused(); return Rates[code == 0 ? 0 : code - 1]; } // code 1 is not used
         void Dpi(byte[] b, int act, int on, int at) { if (act > 4 || (on >> act & 1) == 0) throw new Refused(); X = Two(b, at + 4 * act); Y = Two(b, at + 2 + 4 * act); if (X < 50 || X > 30000 || Y < 50 || Y > 30000) throw new Refused(); }
-        static readonly string[] Heights = { "Low", "Medium", "High" };
+        static readonly string[] Heights = { "Low", "Medium", "High" }, Speeds = { "Standard", "High Performance" }; static readonly int[] Rests = Extra.Minutes(Extra.Range(1, 30));
         protected override MouseProfile Values()
         {
             var id = Ask(1, 0x81, 1); if (dev.Product == 0x080B && Two(id, 2) == 0) throw new Exception("마우스 응답 없음"); if (dev.Product == 0x080B && (Two(id, 2) != 0x1915 || Two(id, 4) != 0x080C)) throw new Refused(); // the receiver says which mouse it is paired with
@@ -38,17 +38,22 @@ namespace Hayen
             if (two)
             {
                 system = Ask(4, 0x83, 3); Dpi(sensor, sensor[9], sensor[10], 11); if (sensor[0] > 1 || sensor[1] > 1 || sensor[2] > 1 || sensor[7] > 2) throw new Refused(); p.DPI = X; p.Polling = Rate(system[4]); p.Snap = sensor[0] == 1; p.Hyper = sensor[1] == 1; p.Motion = sensor[2] == 1; p.LOD = sensor[7];
-                Describe("orbital-v2", false, Steps(50, 30000, 50), Rates, p.Polling, Heights, Three); return p;
+                Describe("orbital-v2", false, Steps(50, 30000, 50), Rates, p.Polling, Heights, Three);
+                Offer("mode", sensor[4], Extra.OffOn, v => { sensor[4] = (byte)v; Put(true); }, Speeds); Offer("angle", (sbyte)sensor[8], Extra.Range(-30, 30), v => { sensor[8] = (byte)v; Put(true); }); Offer("debounce", system[5], Extra.Range(0, 30), v => { system[5] = (byte)v; Put(false); });
+                Offer("sleep", Two(system, 0), Rests, v => { system[0] = system[2] = (byte)v; system[1] = system[3] = (byte)(v >> 8); Put(false); }); return p; // the second time is for Bluetooth and always the same
             }
             int f = sensor[0]; Dpi(sensor, sensor[3], sensor[2], 4); if (sensor[39] > 2) throw new Refused(); p.DPI = X; p.Polling = Rate(sensor[1]); p.Snap = (f & 1) != 0; p.Hyper = (f & 16) != 0; p.Motion = (f & 32) != 0; p.LOD = sensor[39];
-            Describe("orbital-v1", false, Steps(50, 30000, 50), Rates.Take(3).ToArray(), p.Polling, Heights, Three, true); return p; // its message for changing DPI also carries fields that are not understood
+            Describe("orbital-v1", false, Steps(50, 30000, 50), Rates.Take(3).ToArray(), p.Polling, Heights, Three, true);
+            Offer("mode", f >> 1 & 1, Extra.OffOn, null, Speeds); Offer("angle", (sbyte)sensor[40], Extra.Range(-30, 30), null); Offer("debounce", sensor[50], Extra.Range(0, 30), null); Offer("sleep", Two(sensor, 48), Rests, null); return p; // its message for changing DPI also carries fields that are not understood
         }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
-            var s = new byte[59]; Array.Copy(sensor, s, 31); Array.Copy(sensor, 39, s, 39, 15); if (w.DPI != now.DPI) { int at = 11 + 4 * s[9]; s[at] = s[at + 2] = (byte)w.DPI; s[at + 1] = s[at + 3] = (byte)(w.DPI >> 8); } // steps and their colours go back as read
-            if (w.Snap != now.Snap) s[0] ^= 1; if (w.Hyper != now.Hyper) s[1] ^= 1; if (w.Motion != now.Motion) s[2] ^= 1; s[7] = (byte)w.LOD; if (w.DPI != now.DPI || w.Snap != now.Snap || w.Hyper != now.Hyper || w.Motion != now.Motion || w.LOD != now.LOD) { Ask(4, 0xBC, 2, s); Ask(0x0A, 0x81, 1); }
-            if (w.Polling != now.Polling) { var y = new byte[59]; Array.Copy(system, y, 16); int i = Array.IndexOf(Rates, w.Polling); y[4] = (byte)(i > 0 ? i + 1 : 0); Ask(4, 0x90, 4, y); Ask(0x0A, 0x81, 1); } // sleep, click filter and wake settings go back as read
+            var s = sensor; if (w.DPI != now.DPI) { int at = 11 + 4 * s[9]; s[at] = s[at + 2] = (byte)w.DPI; s[at + 1] = s[at + 3] = (byte)(w.DPI >> 8); } // steps and their colours go back as read
+            if (w.Snap != now.Snap) s[0] ^= 1; if (w.Hyper != now.Hyper) s[1] ^= 1; if (w.Motion != now.Motion) s[2] ^= 1; s[7] = (byte)w.LOD; if (w.DPI != now.DPI || w.Snap != now.Snap || w.Hyper != now.Hyper || w.Motion != now.Motion || w.LOD != now.LOD) Put(true);
+            if (w.Polling != now.Polling) { int i = Array.IndexOf(Rates, w.Polling); system[4] = (byte)(i > 0 ? i + 1 : 0); Put(false); }
         }
+        /// <summary>Sends one of the two blocks as it is now, what is not shown going back as read, and has it saved.</summary>
+        void Put(bool first) { var b = new byte[59]; if (first) { Array.Copy(sensor, b, 31); Array.Copy(sensor, 39, b, 39, 15); Ask(4, 0xBC, 2, b); } else { Array.Copy(system, b, 16); Ask(4, 0x90, 4, b); } Ask(0x0A, 0x81, 1); }
     }
 
     /// <summary>Simulated Orbital. Sensor and System are the two settings blocks as the V2 answers them, Old the one block of the V1.</summary>

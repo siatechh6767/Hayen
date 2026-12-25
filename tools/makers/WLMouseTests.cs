@@ -1,7 +1,7 @@
 using System;using System.Linq;using Hayen;
 static class WLMouseTests{
  public static readonly Device[] Devices={new SimWLMouse().Device,new SimWLMouse4K().Device};
- public static void Run(Action<string,bool> Ok){
+ public static void Run(Action<string,bool> Ok){int pace=MouseSession.Pace;MouseSession.Pace=0;try{
   var s=new SimWLMouse();var c=MakerTests.Make(s);Ok("WLmouse Beast X: read",c.Info.Name=="WLmouse Beast X"&&c.Base.DPI==800&&c.Base.Polling==1000&&c.Base.LOD==1&&c.Base.Motion&&c.Info.Toggles.Length==3&&c.Info.Max==30000&&c.Info.Rates.Last()==8000&&!c.MsTrusted);
   Ok("WLmouse: request bytes, reading only",s.Log[0]=="00-00-01-06-00-8B-02-00-00-00-00-00-00-00"&&s.Log.Contains("00-00-02-0A-01-81-01-06-00-00-00-00-00-00")&&s.Log.All(l=>Convert.ToInt32(l.Substring(15,2),16)>=0x80));
   var old=(byte[])s.Table.Clone();s.Log.Clear();MakerTests.Put(c,p=>{p.DPI=1650;p.Polling=4000;p.LOD=0;p.Motion=false;p.Hyper=true;p.Snap=true;return p;});Ok("WLmouse: written",!c.Bad&&s.Rate==0x40&&s.Lod==0x87&&!s.Flags[0]&&s.Flags[1]&&s.Flags[2]);
@@ -22,6 +22,27 @@ static class WLMouseTests{
   Ok("WLmouse: charging, on the cable, behind the 1K receiver",cell(new SimWLMouse{Cell=100,Plug=1},100,true)&&cell(new SimWLMouse{Pid=0xA884,Cell=1,Plug=1},1,true)&&cell(new SimWLMouse{Pid=0xA882,Paired=0xA883,Label="USB"},82,false)&&cell(new SimWLMouse{Pid=0xA856},82,false));Ok("WLmouse: unknown charging code",cell(new SimWLMouse{Plug=2},82,null));
   foreach(int v in new[]{0,101,255,-1}){c=MakerTests.Make(new SimWLMouse{Cell=v});Ok("WLmouse: battery "+v+" not shown, the rest is",c.MsPower==null&&c.Base.DPI==800);}
   k=new SimWLMouse4K();c=MakerTests.Make(k);Ok("Beast X 4K: battery not known, nothing asked",c.MsPower==null&&c.Base.DPI==800&&k.Log.All(l=>l.Substring(6,2)=="05"));
+  Func<Core,string> keys=q=>string.Join(",",q.Info.Extras.Select(e=>e.Key));Func<string,bool> read=l=>Convert.ToInt32(l.Substring(15,2),16)>=0x80;
+  // stored: sleep 01 2C = 300 s, 4 ms, high speed on, turbo off, angle FB = -5
+  foreach(int pid in new[]{0xA883,0xA856,0xA882}){s=new SimWLMouse{Pid=pid};c=MakerTests.Make(s);Ok("WLmouse "+pid.ToString("x")+": extra settings read",keys(c)=="mode,angle,debounce,sleep"&&c.Base.Ask("mode",9)==1&&c.Base.Ask("angle",9)==-5&&c.Base.Ask("debounce",9)==4&&c.Base.Ask("sleep",9)==300&&s.Log.All(read));}
+  s=new SimWLMouse();c=MakerTests.Make(s);Ok("WLmouse: extra settings, bytes of the questions",new[]{"03-00-87","02-00-88","02-01-8B","02-01-93","02-01-94"}.All(x=>s.Log.Contains("00-00-02-"+x+"-01-00-00-00-00-00-00-00")));old=(byte[])s.Table.Clone();s.Log.Clear();
+  MakerTests.Put(c,p=>{p.DPI=1650;p.LOD=0;return p.With("mode",2).With("angle",-30).With("debounce",15).With("sleep",600);});
+  Ok("WLmouse: extra settings with DPI in one go",!c.Bad&&c.Base.DPI==1650&&s.Lod==0x87&&s.Extra[0x10B][0]==1&&s.Extra[0x113][0]==1&&s.Extra[0x114][0]==0xE2&&s.Extra[8][0]==15&&s.Extra[7].SequenceEqual(new byte[]{2,0x58}));
+  Ok("WLmouse: extra settings, exact bytes",new[]{"03-00-07-01-02-58","02-00-08-01-0F-00","02-01-0B-01-01-00","02-01-13-01-01-00","02-01-14-01-E2-00"}.All(x=>s.Log.Contains("00-00-02-"+x+"-00-00-00-00-00"))&&s.Table.Where((b,i)=>i<6||i>9).SequenceEqual(old.Where((b,i)=>i<6||i>9))&&s.Flags.SequenceEqual(new[]{true,false,false,false}));
+  s.Log.Clear();MakerTests.Put(c,p=>p.With("sleep",0));Ok("WLmouse: never sleep, nothing else sent",!c.Bad&&c.Base.Ask("sleep",9)==0&&s.Extra[7].SequenceEqual(new byte[]{0xFF,0xFF})&&s.Log.Where(l=>!read(l)).Distinct().SequenceEqual(new[]{"00-00-02-03-00-07-01-FF-FF-00-00-00-00-00"}));
+  foreach(int v in new[]{0,2,1,0,1}){MakerTests.Put(c,p=>p.With("mode",v));Ok("WLmouse: sensor mode "+v,!c.Bad&&c.Base.Ask("mode",9)==v&&s.Extra[0x10B][0]==(v>0?1:0)&&s.Extra[0x113][0]==(v==2?1:0));}
+  s.Extra[0x10B][0]=0;s.Extra[0x113][0]=1;Ok("WLmouse: turbo without high speed is not running",MakerTests.Make(s).Base.Ask("mode",9)==0);
+  s=new SimWLMouse();s.Extra.Remove(0x113);s.Extra.Remove(0x114);c=MakerTests.Make(s);MakerTests.Put(c,p=>p.With("hyper",0));Ok("WLmouse: no turbo, no angle: high speed alone",!c.Bad&&keys(c)=="hyper,debounce,sleep"&&s.Extra[0x10B][0]==0);
+  s=new SimWLMouse();s.Extra[7]=new byte[]{0,77};s.Extra[8][0]=99;s.Extra[0x10B][0]=5;s.Extra[0x114][0]=0x7F;c=MakerTests.Make(s);Ok("WLmouse: odd values are not offered",c.Base.DPI==800&&keys(c)=="");
+  s=new SimWLMouse();s.Extra.Clear();c=MakerTests.Make(s);MakerTests.Put(c,p=>{p.DPI=1600;return p;});Ok("WLmouse: older firmware without any of them",!c.Bad&&c.Base.DPI==1600&&keys(c)=="");
+  s=new SimWLMouse{Hush=0x93};c=MakerTests.Make(s);MakerTests.Put(c,p=>{p.DPI=1600;return p.With("debounce",0);});Ok("WLmouse: silence on an extra setting does not hide the mouse",!c.Bad&&c.Base.DPI==1600&&keys(c)=="hyper,debounce,sleep"&&s.Log.All(l=>l.Substring(15,2)!="94"));
+  s=new SimWLMouse{NoRipple=true};c=MakerTests.Make(s);MakerTests.Put(c,p=>p.With("motion",0).With("snap",1));Ok("WLmouse: Motion Sync and Angle Snap without Ripple",!c.Bad&&c.Info.Toggles.Length==0&&keys(c).StartsWith("mode,angle,motion,snap,")&&!s.Flags[0]&&s.Flags[2]);
+  s=new SimWLMouse{Deaf=true};c=MakerTests.Make(s);MakerTests.Put(c,p=>p.With("debounce",9));Ok("WLmouse: ignored extra setting reported",c.Bad&&c.Base.Ask("debounce",0)==4);
+
+  k=new SimWLMouse4K();c=MakerTests.Make(k);Ok("Beast X 4K: extra settings read",keys(c)=="motion,slam,debounce,sleep"&&c.Base.Ask("motion",9)==0&&c.Base.Ask("slam",9)==1&&c.Base.Ask("debounce",9)==4&&c.Base.Ask("sleep",9)==60&&k.Log.All(l=>l.Substring(6,2)=="05"));
+  old=(byte[])k.Mem.Clone();k.Log.Clear();MakerTests.Put(c,p=>{p.DPI=1650;return p.With("motion",1).With("slam",0).With("debounce",12).With("sleep",300);});touched=new[]{153,154,214,215,218,219,220}; // 128 and 56, 57, 5A, 5B, 5C in hex
+  Ok("Beast X 4K: extra settings with DPI in one go",!c.Bad&&!k.Open1&&k.Mem[153]==0x72&&k.Mem[154]==6&&k.Mem.Skip(214).Take(2).SequenceEqual(new byte[]{0x2C,1})&&k.Mem.Skip(218).Take(3).SequenceEqual(new byte[]{12,0,1})&&Enumerable.Range(0,1024).All(i=>touched.Contains(i)||k.Mem[i]==old[i])&&k.Log.Where(l=>l.Substring(6,2)=="06").Select(l=>l.Substring(9,8)).SequenceEqual(new[]{"18-98-00","18-C8-00"}));
+  k=new SimWLMouse4K();k.Mem[214]=61;k.Mem[218]=13;k.Mem[219]=2;k.Mem[220]=9;c=MakerTests.Make(k);old=(byte[])k.Mem.Clone();MakerTests.Put(c,p=>{p.DPI=1600;return p;});Ok("Beast X 4K: odd values are not offered and stay",!c.Bad&&keys(c)==""&&k.Mem.Skip(214).Take(7).SequenceEqual(old.Skip(214).Take(7)));
   Ok("WLmouse: "+WLMouseModels.Count+" numbers",WLMouseModels.Count==24);Ok("WLmouse: screen interface not touched",Maker.Of(new Device{Vendor=0x36A7,Product=0xA856,Page=0xFFFF,Feature=513})==null);
- }
+ }finally{MouseSession.Pace=pace;}}
 }

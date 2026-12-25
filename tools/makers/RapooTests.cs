@@ -15,5 +15,8 @@ static class RapooTests{
   s=new SimRapoo();s.Set(0xCCA,0x40,6);c=MakerTests.Make(s);MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Rapoo VT2: different X and Y left alone",c.Bad&&s.Mem[0xC8A]==0x20&&s.Mem[0xCCA]==0x40);
   Func<int,int,bool> bad=(at,v)=>{var z=new SimRapoo();z.Set(at,v);return MakerTests.Make(z).Ms==null;};Ok("Rapoo VT2: nonsense not shown",bad(0x10C,9)&&bad(0xC80,3)&&bad(0xC98,5)&&bad(0xC96,9)&&bad(0xC8B,0xFF)&&bad(0xC85,7));
   var d=new SimRapoo{Pid=0x4405}.Device;d.Usage=0x0E;Ok("Rapoo VT9 Pro: left alone",Maker.Of(d)==null);
+  s=new SimRapoo();c=MakerTests.Make(s);Ok("Rapoo VT2: extra settings read",string.Join(",",c.Info.Extras.Select(e=>e.Key))=="angle,debounce,sleep"&&c.Base.Ask("angle",9)==0&&c.Base.Ask("debounce",9)==4&&c.Base.Ask("sleep",9)==7200);old=(byte[])s.Mem.Clone();MakerTests.Put(c,p=>{p.DPI=1600;p.Hyper=true;return p.With("angle",-30).With("debounce",18).With("sleep",120);});
+  Ok("Rapoo VT2: extra settings with the DPI, exact bytes",!c.Bad&&s.Log.Contains("06-FF-A5-01-C0-0C-00-00-12-00-00")&&s.Log.Contains("06-FF-A5-01-C2-0C-00-00-02-00-00")&&s.Log.Contains("06-FF-A5-01-C4-0C-00-00-E2-00-00"));Ok("Rapoo VT2: button release time and the rest kept",s.Mem[0xCC1]==4&&s.Mem[0xCC3]==0xF1&&Enumerable.Range(0,old.Length).Where(i=>old[i]!=s.Mem[i]).All(i=>new[]{0xC8A,0xC8B,0xCCA,0xCCB,0xCC0,0xCC2,0xCC3,0xCC4}.Contains(i)));
+  s=new SimRapoo();s.Set(0xCC0,17,4,1,0xF3,90);c=MakerTests.Make(s);Ok("Rapoo VT2: odd extra values not offered",c.Info.Extras.Length==0&&c.Base.DPI==800);
  }
 }

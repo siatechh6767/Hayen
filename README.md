@@ -11,6 +11,8 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ![래피드 트리거 / Rapid trigger](docs/rapid.png)
 
+![마우스 고급 설정 / Advanced mouse settings](docs/mouse-advanced.png)
+
 ![조명 / Lighting](docs/lighting.png)
 
 ## 한국어
@@ -35,7 +37,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 |---|---|---|
 | CIDOO QK61 V2 | 키 변경, 조명, 키맵 저장·복원 | 읽기(조명 포함), 키 변경, 되돌리기, 백라이트 밝기 변경 |
 | CIDOO QK61 (구형) | 키 변경, 조명, 키맵 저장·복원 | 아직 |
-| Ninjutso Ten Air | DPI, 폴링레이트, LOD, Motion Sync, HyperClick | 읽기, 배터리, 설정 변경 (사용자 확인) |
+| Ninjutso Ten Air | DPI, 폴링레이트, LOD, Motion Sync, HyperClick, 센서 성능 모드, 슬램 클릭 방지, 절전 시간 | 읽기, 배터리, 설정 변경 (사용자 확인). 0.27에서 추가한 세 항목은 읽기만 |
 | Logitech G304 | DPI, 폴링레이트 | 읽기, DPI 변경 |
 | 그 외 HID++ 2.0 Logitech 마우스 | DPI, 폴링레이트, LOD (모델에 따라 다름) | 아직 |
 | VIA 공식 목록의 키보드 | 키 변경, 조명, 키맵 저장·복원 | 아직 |
@@ -56,6 +58,9 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ### 알아두세요
 
+- **고급 설정 (0.27):** 마우스 화면의 "고급"에서 센서 성능 모드, 슬램 클릭 방지, 디바운스, 절전 시간, 센서 각도 등을 바꿉니다. 마우스가 알려 준 항목만 나오며, 실물에서 읽기를 확인한 것은 Ninjutso Ten Air뿐입니다. [모델별 목록](docs/MICE.md#고급-설정--advanced-settings)
+- **클릭 입력 지점:** Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT, G-Wolves HTS Plus Pro, Keychron HE 일부처럼 조절할 수 있는 마우스에만 나옵니다. 가상 장치로만 테스트했습니다.
+- **움직이는 설명:** LOD, 슬램 클릭 같은 항목에 마우스를 올리면 왼쪽에 어떤 기능인지 보여 주는 짧은 그림이 재생됩니다.
 - **배터리 잔량:** 무선 마우스의 잔량이 내 장비 카드와 마우스 화면에 나오고 약 20초마다 갱신됩니다. 충전 중에는 초록색으로 바뀝니다(충전 여부를 알려 주는 모델만). 실물로 확인한 것은 Ninjutso Ten Air뿐입니다. 전압이나 5~10% 단위로만 알려 주는 모델은 공식 프로그램과 숫자가 조금 다를 수 있습니다. 읽는 방법이 확실하지 않으면 표시하지 않습니다. [모델 목록](docs/MICE.md#배터리--battery)
 - **Logitech:** 내장 프로필은 바꾸지 않고 임시로만 적용합니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다. G HUB는 필요 없으며, 켜져 있으면 값을 다시 바꿀 수 있습니다.
 - **Attack Shark X3:** 현재 설정을 읽을 수 없는 마우스입니다. 처음 적용하면 DPI 단계, 색상, 센서 옵션이 모두 바뀌고 자동으로 복구할 수 없습니다. 같은 수신기를 쓰는 다른 모델에는 적용하지 마세요.
@@ -122,7 +127,7 @@ The exe is not signed, so Windows may show "Windows protected your PC". You can 
 |---|---|---|
 | CIDOO QK61 V2 | Keys, lighting, keymap backup and restore | Reading (lighting too), key change, undo, backlight brightness |
 | CIDOO QK61 (first version) | Keys, lighting, keymap backup and restore | Not yet |
-| Ninjutso Ten Air | DPI, polling rate, lift-off, Motion Sync, HyperClick | Reading, battery, changing settings (confirmed by a user) |
+| Ninjutso Ten Air | DPI, polling rate, lift-off, Motion Sync, HyperClick, sensor mode, slam click filter, sleep time | Reading, battery, changing settings (confirmed by a user). The three settings added in 0.27: reading only |
 | Logitech G304 | DPI, polling rate | Reading, DPI |
 | Other Logitech HID++ 2.0 mice | DPI, polling rate, lift-off, depending on model | Not yet |
 | Keyboards in VIA's public list | Keys, lighting, keymap backup and restore | Not yet |
@@ -143,6 +148,9 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 ### Good to know
 
+- **Advanced settings (0.27):** "Advanced" on the mouse page has sensor mode, slam click filter, debounce, sleep time, sensor angle and more. Only what the mouse reports is shown; reading has been checked on a real Ninjutso Ten Air only. [By model](docs/MICE.md#고급-설정--advanced-settings)
+- **Click actuation** appears only on mice where it can be set, such as Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT and G-Wolves HTS Plus Pro and some Keychron HE mice. Simulated only.
+- **Moving explanations:** point at a setting such as lift-off or slam click and a short drawing on the left shows what it does.
 - **Battery level:** wireless mice show it on their card and on the mouse page, refreshed about every 20 seconds, and turns green while charging if the model reports it. Only the Ninjutso Ten Air has been checked on real hardware. Models that report a voltage or steps of 5 to 10 % may differ a little from the official software. Nothing is shown where the reading is not well understood. [Models](docs/MICE.md#배터리--battery)
 - **Logitech:** changes are temporary and never written to the onboard profiles. Reconnect the mouse to return to them. G HUB is not needed, and may change values back while it runs.
 - **Attack Shark X3:** this mouse cannot report its settings. The first Apply replaces all DPI stages, colours and sensor options and cannot be undone automatically. Do not use it on other models that share the receiver.

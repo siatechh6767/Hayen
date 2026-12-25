@@ -56,18 +56,23 @@ namespace Hayen
             int hz = new[] { 1, 2, 4, 8 }.Contains(b[17]) ? 1000 / b[17] : 0, count = b[21], stage = b[22]; if (hz == 0 || b[18] > 16 || b[18] % 2 == 1 || b[19] > 1 || b[20] > 1 || count > 6 || stage < 1 || stage > count) throw new Refused();
             for (int i = 0; i < count * 2; i++) if (!Sane(Word(b, Dpi + i * 2))) throw new Refused();
             X = Word(b, Dpi + stage * 4 - 4); Y = Word(b, Dpi + stage * 4 - 2);
-            Describe("glorious-1503", false, Steps(100, 19000, 50), Rates, hz, new[] { "1 mm", "2 mm" }); return new MouseProfile { DPI = X, Polling = hz, LOD = b[20] };
+            Describe("glorious-1503", false, Steps(100, 19000, 50), Rates, hz, new[] { "1 mm", "2 mm" });
+            Offer("debounce", b[18], Extra.Range(0, 16, 2), v => { var want = (byte[])profile.Clone(); want[18] = (byte)v; Store(want); }); return new MouseProfile { DPI = X, Polling = hz, LOD = b[20] };
         }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             var old = profile; var want = (byte[])old.Clone(); want[17] = (byte)(1000 / w.Polling); want[20] = (byte)w.LOD; if (w.DPI != now.DPI) { int at = Dpi + old[22] * 4 - 4; want[at] = want[at + 2] = (byte)w.DPI; want[at + 1] = want[at + 3] = (byte)(w.DPI >> 8); }
-            // the one command that changes these carries the stages and their colours as well, so everything goes back as it was read
+            if (!want.SequenceEqual(old)) Store(want);
+        }
+        void Store(byte[] want)
+        {
+            var old = profile; // the one command that changes these carries the stages and their colours as well, so everything goes back as it was read
             var q = new byte[Size]; q[0] = 0xA0; q[1] = 0x0D; q[2] = 0x1F; q[5] = old[16]; Array.Copy(want, 17, q, 16, 30); for (int i = 0; i < 6; i++) { Array.Copy(want, Colour + i * 3, q, 50 + i * 5, 3); q[53 + i * 5] = 1; q[54 + i * 5] = (byte)(i + 1); }
             for (int turn = 0; turn < 3; turn++)
             {
                 // about one write in thirty is accepted and then read back as zeros until the same write is sent again
                 if (turn > 0) Nap(500); Send(q); int state = Answer(0xA0)[1]; byte[] got = null;
-                foreach (int pause in new[] { 0, 300, 1000 }) { Nap(pause); got = Ask(0xA0, 7, old[16], r => r[16] == old[16] || Blank(r)); if (Equal(got, want)) return; }
+                foreach (int pause in new[] { 0, 300, 1000 }) { Nap(pause); got = Ask(0xA0, 7, old[16], r => r[16] == old[16] || Blank(r)); if (Equal(got, want)) { profile = got; return; } }
                 if (!Blank(got) && !(state != 1 && Equal(got, old))) break;
             }
             throw new Exception("설정 적용 확인 실패");

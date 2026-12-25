@@ -31,7 +31,8 @@ namespace Hayen
             var a = Ask(0x0C, 20, 0xDF, 0x0D); if (a[0] != 0xB0 && a[0] != 0x0C || a[2] != 0x0D || a[5] >> 4 != 5 || (a[5] & 15) > 4) throw new Refused(); int n = a[5] & 15; // the reply puts its status, B0, over the report number
             var r = Ask(5, 150, 0xC4, 0x0C, (byte)n); if (r[1] != 0xB0 || r[2] != n || (r.Skip(3).Take(2049).Sum(x => x) & 255) != 0) throw new Refused(); var s = r.Skip(4).Take(2048).ToArray();
             int count = s[8] >> 4, at = s[8] & 15, hz = Array.IndexOf(new byte[] { 8, 4, 2, 1, 0x10, 0 }, s[0]); if (count < 1 || count > 4) count = 4; if (at >= count || hz < 0) throw new Refused(); X = Y = s[9 + at] * 100; if (X < 100 || X > 5000) throw new Refused();
-            var p = new MouseProfile { DPI = X, Polling = new[] { 125, 250, 500, 1000, 1500, 2000 }[hz] }; Describe("thermaltake-1019", false, Steps(100, 5000, 100), new int[0], p.Polling, null, null, true); return p;
+            var p = new MouseProfile { DPI = X, Polling = new[] { 125, 250, 500, 1000, 1500, 2000 }[hz] }; Describe("thermaltake-1019", false, Steps(100, 5000, 100), new int[0], p.Polling, null, null, true);
+            Offer("snap", s[2] >> 7, Extra.OffOn, null); Offer("debounce", s[4] + 7, Extra.Range(8, 32), null); return p;
         }
         protected override void Write(MouseProfile w, MouseProfile now) { throw new Exception("Command not allowed"); }
     }
@@ -39,7 +40,7 @@ namespace Hayen
     /// <summary>Simulated Iris with five profiles.</summary>
     public class SimThermaltake : IFake
     {
-        public int Active = 2; public bool On = true, Garbled; public List<string> Log = new List<string>(); public byte[][] Profiles = Enumerable.Range(0, 5).Select(i => { var s = new byte[2048]; s[0] = 1; s[8] = 0x41; new byte[] { 4, (byte)(8 + i), 32, 50 }.CopyTo(s, 9); s[2000] = 77; return s; }).ToArray();
+        public int Active = 2; public bool On = true, Garbled; public List<string> Log = new List<string>(); public byte[][] Profiles = Enumerable.Range(0, 5).Select(i => { var s = new byte[2048]; s[0] = 1; s[2] = 0x80; s[4] = 3; s[8] = 0x41; new byte[] { 4, (byte)(8 + i), 32, 50 }.CopyTo(s, 9); s[2000] = 77; return s; }).ToArray();
         public Device Device { get { return new Device { Path = "sim-thermaltake", Name = "Iris Optical RGB", Vendor = 0x264A, Product = 0x1019, Page = 8, Usage = 0x4B, Feature = 2053 }; } }
         public IPipe Open() { return new P { s = this }; }
         class P : IPipe

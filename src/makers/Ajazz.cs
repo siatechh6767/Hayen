@@ -33,16 +33,22 @@ namespace Hayen
         {
             block = Block(); int count = block[11], stage = block[12] - 1, rate = block[10] - 1; if (rate < 0 || rate > 3 || count < 1 || count > 6 || stage < 0 || stage >= count) throw new Refused();
             for (int i = 0; i < 6; i++) { int v = block[13 + 2 * i] | block[14 + 2 * i] << 8; if (i < count && (v < 50 || v > Max || v % 50 != 0)) throw new Refused(); if (i == stage) X = Y = v; }
-            var p = new MouseProfile { DPI = X, Polling = Rates[rate] }; Describe("ajazz-" + dev.Product.ToString("x4"), false, Steps(50, Max, 50), new[] { 125, 500, 1000 }, p.Polling); return p;
+            var p = new MouseProfile { DPI = X, Polling = Rates[rate] }; Describe("ajazz-" + dev.Product.ToString("x4"), false, Steps(50, Max, 50), new[] { 125, 500, 1000 }, p.Polling);
+            Offer("sleep", block[52] * 60, Extra.Minutes(Extra.Range(0, 100)), v => Store(b => b[52] = (byte)(v / 60))); return p; // 0 is never
         }
         public override Power Battery()
         {
             for (int i = 0; i < 2; i++) { var q = new byte[64]; new byte[] { 0xF0, 0x30, 1 }.CopyTo(q, 0); pipe.Write(q); try { var r = Wait(240, b => b[0] == 0xF0 && b[1] == 0x30 && b[8] != 0); return Power.Of(r[8], r[9] != 0); } catch { } } return null; // an empty one is a notice, not an answer
         }
-        protected override void Write(MouseProfile w, MouseProfile now)
+        /// <summary>Sends the block as it is now with one change in it.</summary>
+        void Store(Action<byte[]> change)
         {
             if (block.Skip(25).Take(23).Any(x => x != 0)) throw new Refused(); // the write clears these, so there must be nothing in them
-            var q = new byte[64]; new byte[] { 0xF0, 0x0F, 1, 0x0A, 0x2F }.CopyTo(q, 0); Array.Copy(block, 9, q, 9, 16); Array.Copy(block, 48, q, 48, 7); q[10] = (byte)(Array.IndexOf(Rates, w.Polling) + 1); int at = 13 + 2 * (block[12] - 1); q[at] = (byte)w.DPI; q[at + 1] = (byte)(w.DPI >> 8); pipe.Write(q); Settle.For(250);
+            var q = new byte[64]; new byte[] { 0xF0, 0x0F, 1, 0x0A, 0x2F }.CopyTo(q, 0); Array.Copy(block, 9, q, 9, 16); Array.Copy(block, 48, q, 48, 7); change(q); pipe.Write(q); block = q; Settle.For(250);
+        }
+        protected override void Write(MouseProfile w, MouseProfile now)
+        {
+            if (w.DPI != now.DPI || w.Polling != now.Polling) Store(b => { b[10] = (byte)(Array.IndexOf(Rates, w.Polling) + 1); int at = 13 + 2 * (b[12] - 1); b[at] = (byte)w.DPI; b[at + 1] = (byte)(w.DPI >> 8); });
         }
     }
 
@@ -83,18 +89,22 @@ namespace Hayen
             info = State(); settings = Ask(0x17, new byte[0], 30 + (model.Sensor == 3311 ? 0 : 1) + (model.Wheel ? 8 : 0)); table = Ask(0x19, new byte[0], Fine ? 64 : 48); if (State()[17] != info[17]) throw new Refused(); // the profile button was pressed in between
             int rate = Array.IndexOf(Codes, settings[RateAt]); if (settings[2] < 1 || settings[2] > 8 || settings[3] >= settings[2] || rate < 0) throw new Refused(); int x, y; Decode(table, StageAt, out x, out y); if (x < 1 || x > model.Max || y < 1 || y > model.Max) throw new Refused(); X = x; Y = y;
             var p = new MouseProfile { DPI = x, Polling = Rates[rate] }; string[] lods = model.Sensor == 3311 ? null : new[] { "Low", "Medium", "High" }.Skip(FirstLod).ToArray(); int lod = settings[6] - FirstLod; if (lods != null && lod >= 0 && lod < lods.Length) p.LOD = lod; else lods = null;
-            bool cable = info[16] != 1; Describe("ajazz-" + dev.Product.ToString("x4"), false, Steps(50, model.Max, 50), Rates.Where(r => cable ? r <= (model.Sensor == 3311 ? 1000 : 8000) : r >= model.Slowest && r <= model.Fastest).ToArray(), p.Polling, lods); return p;
+            bool cable = info[16] != 1; Describe("ajazz-" + dev.Product.ToString("x4"), false, Steps(50, model.Max, 50), Rates.Where(r => cable ? r <= (model.Sensor == 3311 ? 1000 : 8000) : r >= model.Slowest && r <= model.Fastest).ToArray(), p.Polling, lods);
+            Offer("debounce", settings[7], Extra.Range(0, 20), v => Change(b => b[7] = (byte)v)); Offer("motion", settings[8], Extra.OffOn, v => Change(b => b[8] = (byte)v)); Offer("snap", settings[10], Extra.OffOn, v => Change(b => b[10] = (byte)v));
+            Offer("perf", 1 - settings[15], Extra.OffOn, v => Change(b => b[15] = (byte)(1 - v))); // the mouse stores the opposite: 1 lets the sensor save power
+            Offer("sleep", settings[25] * 10, new[] { 10, 30, 60, 120, 180, 300, 900, 1800 }, v => Change(b => { b[25] = (byte)(v / 10); b[26] = (byte)(v / 10 + 6); })); return p; // deep sleep follows a minute later, as the maker's program sets it
         }
         /// <summary>The charging flag only means something on the cable.</summary>
         public override Power Battery() { return Power.Of(info[14], info[16] != 1 && info[13] < 2 ? info[13] == 1 && info[14] < 100 : (bool?)null); }
         void Put(byte command, byte[] v) { if (State()[17] != info[17]) throw new Refused(); Ask(command, v, 0); Settle.For(250); }
+        void Change(Action<byte[]> change) { var s = (byte[])settings.Clone(); change(s); if (!s.SequenceEqual(settings)) { Put(0x18, s); settings = s; } }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             if (w.DPI != now.DPI)
             {
                 var t = (byte[])table.Clone(); int o = StageAt, v = w.DPI, c = v / 50 - 1; if (Fine) { t[o] = (byte)((v >> 16) * 17); t[o + 1] = t[o + 3] = (byte)v; t[o + 2] = t[o + 4] = (byte)(v >> 8); } else { t[o] = t[o + 1] = (byte)c; t[o + 2] = (byte)(t[o + 2] & 0x33 | (c >> 8) * 0x44); } Put(0x1A, t);
             }
-            var s = (byte[])settings.Clone(); if (w.Polling != now.Polling) s[RateAt] = Codes[Array.IndexOf(Rates, w.Polling)]; if (Info.Lods != null && w.LOD != now.LOD) s[6] = (byte)(w.LOD + FirstLod); if (!s.SequenceEqual(settings)) Put(0x18, s);
+            Change(s => { if (w.Polling != now.Polling) s[RateAt] = Codes[Array.IndexOf(Rates, w.Polling)]; if (Info.Lods != null && w.LOD != now.LOD) s[6] = (byte)(w.LOD + FirstLod); });
         }
     }
 

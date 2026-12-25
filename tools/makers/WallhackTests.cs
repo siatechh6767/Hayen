@@ -12,5 +12,9 @@ static class WallhackTests{
   x.Deaf=true;MakerTests.Put(c,p=>{p.DPI=400;return p;});Ok("Wallhack: ignored change reported",c.Bad&&c.Base.DPI==30000);
   x=new SimWallhack{On=false};c=MakerTests.Make(x);Ok("Wallhack: asleep",c.Ms==null&&c.Items[0].Asleep);x.On=true;c.Poll().Wait();Ok("Wallhack: wakes up",c.Ms!=null&&c.Base.DPI==800);
   x=new SimWallhack();x.Mem[80]=0xFF;c=MakerTests.Make(x);Ok("Wallhack: nonsense not shown",c.Ms==null&&c.Items[0].Url!=null);
+  x=new SimWallhack();c=MakerTests.Make(x);Ok("Wallhack: extra settings read in one go",string.Join(",",c.Info.Extras.Select(e=>e.Key))=="perf,angle,sleep"&&c.Base.Ask("sleep",9)==300&&c.Base.Ask("angle",9)==0&&c.Base.Ask("perf",9)==0&&x.Log.Contains("00-00-A4-10-68-00-00-00-00-00-00-00-00-00-00-00"));old=(byte[])x.Mem.Clone();
+  MakerTests.Put(c,p=>{p.DPI=1600;p.Motion=false;return p.With("sleep",600).With("angle",-15).With("perf",1);});Ok("Wallhack: extra settings with the DPI, exact bytes",!c.Bad&&x.Log.Contains("00-00-A5-02-69-00-00-58-02-00-00-00-00-00-00-00")&&x.Log.Contains("00-00-A5-01-73-00-00-0F-00-00-00-00-00-00-00-00")&&x.Log.Contains("00-00-A5-01-74-00-00-01-00-00-00-00-00-00-00-00"));
+  Ok("Wallhack: deep sleep, debounce and the rest untouched",Enumerable.Range(0,256).All(i=>x.Mem[i]==old[i]||new[]{79,80,105,106,113,115,116}.Contains(i)));MakerTests.Put(c,p=>p.With("sleep",0));Ok("Wallhack: sleep off keeps the time",!c.Bad&&x.Mem[114]==1&&x.Mem[105]==0x58&&c.Base.Ask("sleep",9)==0);MakerTests.Put(c,p=>p.With("sleep",60));Ok("Wallhack: sleep on again",!c.Bad&&x.Mem[114]==0&&x.Mem[105]==60&&x.Mem[106]==0);
+  x=new SimWallhack{Old=true};c=MakerTests.Make(x);Ok("Wallhack: older firmware without them",c.Info.Extras.Length==0&&c.Base.DPI==800);x=new SimWallhack();x.Mem[115]=200;c=MakerTests.Make(x);Ok("Wallhack: noise from older firmware not offered",c.Info.Extras.Length==0&&c.Base.DPI==800);
  }
 }

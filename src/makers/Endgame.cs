@@ -87,13 +87,29 @@ namespace Hayen
             // the mouse does not say which DPI stage is in use. One stage: known. All alike: the value is known, but not which one to change. Otherwise the first is shown and nothing can be changed
             bool one = levels == 1, alike = Enumerable.Range(0, levels).All(i => Word(b, 52 + i * 5) == X && Word(b, 54 + i * 5) == Y);
             var steps = !one ? new int[0] : model.V2 ? Steps(10, 10000, 10).Concat(Steps(10050, model.Max, 50)) : Steps(50, model.Max, 50);
-            Describe("endgame-" + number.ToString("x4"), false, steps, rates, hz, h < 0 ? null : names, sw ? Three : null, !one && !alike); return p;
+            Describe("endgame-" + number.ToString("x4"), false, steps, rates, hz, h < 0 ? null : names, sw ? Three : null, !one && !alike); Extras(!sw); return p;
+        }
+        static readonly byte[] Clicks = { 8, 0xF0, 0xF1 };
+        /// <summary>22 holds filters bit by bit: 1 slam click, 10 jitter, on the second 4K mice 40 for the highest frame rate, which the others keep in 129. 77 and 84 are how the left and right button are read: F0 and F1 are the two GX modes, a small number is a filter time.</summary>
+        void Extras(bool loose)
+        {
+            Action<int> sent = v => { }; Offer("slam", block[22] & 1, Extra.OffOn, sent); if (Jitter) Offer("jitter", block[22] >> 4 & 1, Extra.OffOn, sent); if (model.V2) Offer("perf", model.Air ? block[22] >> 6 & 1 : block[129], Extra.OffOn, sent); // Write puts all of these into the block at once
+            foreach (int at in new[] { 77, 84 }) { int v = block[at]; Offer(at == 77 ? "clickL" : "clickR", v <= 25 ? 0 : Array.IndexOf(Clicks, (byte)v), new[] { 0, 1, 2 }, sent, new[] { "Standard", "GX Safe", "GX Speed" }); }
+            if (!loose) return; Offer("motion", block[28], Extra.OffOn, sent); if (!model.El1) Offer("ripple", block[27], Extra.OffOn, sent); Offer("snap", block[26], Extra.OffOn, sent);
+        }
+        bool Jitter { get { return !model.El1 && !(model.Air && model.V2); } }
+        static void Bit(byte[] b, int mask, int v) { if (v >= 0) b[22] = (byte)(v == 1 ? b[22] | mask : b[22] & ~mask); }
+        void Put(byte[] b, MouseProfile w, MouseProfile now)
+        {
+            Func<string, int> fresh = k => { int v = w.Ask(k, -1); return v == now.Ask(k, -1) ? -1 : v; }; // -1: leave it as it is
+            Bit(b, 1, fresh("slam")); Bit(b, 0x10, fresh("jitter")); int perf = fresh("perf"), l = fresh("clickL"), r = fresh("clickR"), m = fresh("motion"), n = fresh("ripple"), s = fresh("snap"); if (model.Air) Bit(b, 0x40, perf); else if (perf >= 0) b[129] = (byte)perf;
+            if (l >= 0) b[77] = Clicks[l]; if (r >= 0) b[84] = Clicks[r]; if (m >= 0) b[28] = (byte)m; if (n >= 0) b[27] = (byte)n; if (s >= 0) b[26] = (byte)s;
         }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
-            if (!model.Sync8k && w.Motion && w.Polling == 8000) throw new Exception("프로필 값이 올바르지 않습니다."); // the first 8K mice cannot do both at once
+            if (!model.Sync8k && (w.Motion || w.Ask("motion", 0) == 1) && w.Polling == 8000) throw new Exception("프로필 값이 올바르지 않습니다."); // the first 8K mice cannot do both at once
             var b = (byte[])block.Clone(); if (w.DPI != now.DPI) { b[51] = 0; b[52] = b[54] = (byte)w.DPI; b[53] = b[55] = (byte)(w.DPI >> 8); } if (w.Polling != now.Polling) b[21] = (byte)(8000 / w.Polling); if (Info.Lods != null && w.LOD != now.LOD) b[25] = heights[w.LOD];
-            if (Info.Toggles.Length > 0) { if (w.Motion != now.Motion) b[28] = (byte)(w.Motion ? 1 : 0); if (w.Hyper != now.Hyper) b[27] = (byte)(w.Hyper ? 1 : 0); if (w.Snap != now.Snap) b[26] = (byte)(w.Snap ? 1 : 0); }
+            if (Info.Toggles.Length > 0) { if (w.Motion != now.Motion) b[28] = (byte)(w.Motion ? 1 : 0); if (w.Hyper != now.Hyper) b[27] = (byte)(w.Hyper ? 1 : 0); if (w.Snap != now.Snap) b[26] = (byte)(w.Snap ? 1 : 0); } Put(b, w, now);
             if (!model.Air) { b[0] = 0xA0; b[1] = 0x11; if (!pipe.SetFeature(b)) throw new Exception("마우스 응답 없음"); Nap(300); Done(); return; }
             // the 4K mice take parts of the block; only a part that changed is sent, and the buttons never are
             foreach (byte part in new byte[] { 0x14, 0x15 }) { var d = Part(b, part); if (d.SequenceEqual(Part(block, part))) continue; Tell(part, part == 0x14 ? 28 : 10, d); Nap(150); Done(); }
@@ -150,7 +166,7 @@ namespace Hayen
     public class SimEndgame : IFake
     {
         public int Pid = 0x1964, Paired = 0x1984, Busy = 1; public bool On = true, Deaf; public byte[] Block = new byte[1041], Sent; public List<string> Log = new List<string>();
-        public SimEndgame() { for (int i = 16; i < 1041; i++) Block[i] = (byte)(i * 5 + 1); Block[0] = 0xA0; Block[1] = 1; Block[21] = 8; Block[22] = 1; new byte[] { 1, 1, 0, 0, 1, 0, 1 }.CopyTo(Block, 24); for (int i = 0; i < 4; i++) Stage(i, 400 << i); Stage(0, 800); Block[127] = 0; } // 1000 Hz, second height, Motion Sync, one stage
+        public SimEndgame() { for (int i = 16; i < 1041; i++) Block[i] = (byte)(i * 5 + 1); Block[0] = 0xA0; Block[1] = 1; Block[21] = 8; Block[22] = 1; new byte[] { 1, 1, 0, 0, 1, 0, 1 }.CopyTo(Block, 24); for (int i = 0; i < 4; i++) Stage(i, 400 << i); Stage(0, 800); Block[127] = Block[129] = 0; Block[77] = 4; Block[84] = 0xF0; } // 1000 Hz, second height, Motion Sync, one stage
         public void Stage(int i, int v) { Block[51 + i * 5] = 0; Block[52 + i * 5] = Block[54 + i * 5] = (byte)v; Block[53 + i * 5] = Block[55 + i * 5] = (byte)(v >> 8); }
         public Device Device { get { return new Device { Path = "sim-endgame", Name = "Endgame Gear", Vendor = 0x3367, Product = Pid, Page = 0xFF01, Usage = 2, Feature = 1041, FeatureIds = new[] { 0xA0, 0xA1 } }; } }
         public IPipe Open() { return new P { s = this }; }

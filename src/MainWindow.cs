@@ -160,7 +160,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.26", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.27", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -305,6 +305,51 @@ namespace Hayen
         }
         // ---- mouse ----
         Image hero; Counter dpi; DpiSlider slider; Segments presets, hz, lod; Toggle motion, hyper; Pill apply, reread, msSave, msLoad; Round less, more; TextBlock msState; Gauge cell; int[] Preset, Rates; string pageKind; MouseInfo info; Toggle snap; Pill force, msFirm; Border badge;
+        Segments sides; bool deep; FrameworkElement[] plain; FrameworkElement more2; readonly List<Action<MouseProfile, bool>> extras = new List<Action<MouseProfile, bool>>();
+        Scene scene; string film, idle; StackPanel told; TextBlock toldName, toldWhat; int hush;
+        static readonly Dictionary<string, string[]> Said = new Dictionary<string, string[]> { { "lod", new[] { "Lift-off distance", "마우스를 들었을 때 센서가 멈추는 높이입니다. 낮을수록 빨리 멈춥니다." } }, { "hz", new[] { "폴링레이트", "마우스가 1초에 움직임을 알리는 횟수입니다. 높을수록 배터리를 더 씁니다." } }, { "dpi", new[] { "DPI", "손을 움직인 거리에 비해 포인터가 얼마나 멀리 가는지 정합니다." } }, { "click", new[] { "HyperClick", "클릭이 컴퓨터에 더 빨리 전달되게 합니다." } } };
+        /// <summary>Plays the film of a setting where the picture of the mouse stands. Without one the picture comes back.</summary>
+        void Play(string k)
+        {
+            if (!Scene.Has(k)) k = null; if (k != null && k != film) { string[] s; if (!Said.TryGetValue(k, out s)) { var l = Extra.Of(k); s = new[] { l.Title, l.Hint }; } if (film == null) { toldName.Text = L.T(s[0]); toldWhat.Text = L.T(s[1]); } else { Ui.Swap(toldName, s[0]); Ui.Swap(toldWhat, s[1]); } toldWhat.Visibility = deep ? Visibility.Collapsed : Visibility.Visible; }
+            film = k; Screen(); Motion.To(told, OpacityProperty, k == null ? 0 : 1, .3); Motion.To(heroArt, OpacityProperty, k == null ? heroFull : 0, .3); if (k != null) Motion.Scale(heroArt, .94, .4); else Motion.Scale(heroArt, 1, .5, Motion.Soft);
+        }
+        FrameworkElement heroArt; double heroFull = 1;
+        /// <summary>The film follows the value on the page, applied or not.</summary>
+        void Screen() { scene.Show(film, film == null ? 0 : Level(film, core.Draft)); }
+        double Level(string k, MouseProfile p)
+        {
+            Func<int, int, double> of = (i, n) => n < 2 ? .5 : Math.Max(0, i) / (double)(n - 1); var e = info.Extras.FirstOrDefault(x => x.Key == k); if (e != null) return of(Array.IndexOf(e.Values, p.Ask(k, 0)), e.Values.Length);
+            return k == "lod" ? of(p.LOD, info.Lods == null ? 1 : info.Lods.Length) : k == "hz" ? of(Array.IndexOf(Rates, p.Polling), Rates.Length) : k == "dpi" ? Math.Log(Math.Max(1.0, p.DPI / 200.0)) / Math.Log(60) : k == "motion" ? (p.Motion ? 1 : 0) : k == "click" ? (p.Hyper ? 0 : .6) : k == "ripple" ? (p.Hyper ? 1 : 0) : p.Snap ? 1 : 0;
+        }
+        /// <summary>Pointing at a setting, or reaching it with the keyboard, plays its film.</summary>
+        T Tells<T>(T e, string k) where T : FrameworkElement
+        {
+            if (!Scene.Has(k)) return e; var box = e as Panel; if (box != null && box.Background == null) box.Background = Brushes.Transparent; Action go = () => { hush++; Play(k); }, end = () => { int mine = ++hush; After(1.1, () => { if (mine == hush && film != null) Play(deep ? film : null); }); };
+            e.MouseEnter += (s, a) => go(); e.MouseLeave += (s, a) => end(); e.GotKeyboardFocus += (s, a) => go(); return e;
+        }
+        /// <summary>The settings only some mice have, grouped, one row each.</summary>
+        FrameworkElement BuildExtras()
+        {
+            var list = new StackPanel(); string group = null;
+            foreach (var x in info.Extras)
+            {
+                var e = x; var t = Extra.Of(e.Key); if (t.Group != group) { list.Children.Add(Ui.Text(t.Group, 13, .6, FontWeights.SemiBold).At(2, group == null ? 0 : 14, 0, 2)); group = t.Group; }
+                var hint = Ui.Text(t.Hint, 12, .6); hint.TextWrapping = TextWrapping.Wrap; hint.Margin = new Thickness(0, 3, 0, 0); var words = Ui.Col(Ui.Text(t.Title, 14.5, 1, FontWeights.SemiBold), hint).At(2, 0, 18); words.VerticalAlignment = VerticalAlignment.Center; Action<int> set = v => Draft(p => p.With(e.Key, v));
+                var row = Ui.Cols("*", "Auto").At(0, 11, 0, 11);
+                if (e.Switch) { var s = new Toggle(t.Title, () => set(1 - core.Draft.Ask(e.Key, 0))); row.Add(words, s.Cell(1)); extras.Add((p, on) => { s.Set(p.Ask(e.Key, 0) == 1); s.IsEnabled = on; }); }
+                else if (e.Values.Length < 5) { var names = e.Values.Select(v => e.Show(v)).ToArray(); var s = new Segments(t.Title, names, i => set(e.Values[i])) { Width = names.Length * Math.Max(66, names.Max(n => n.Length) * 8 + 26) + 8, VerticalAlignment = VerticalAlignment.Center }; if (s.Width > 300) { s.Width = double.NaN; s.Margin = new Thickness(0, 8, 0, 0); words.Margin = new Thickness(2, 0, 0, 0); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); row.Add(words, s.Cell(0, 1, 2)); } else row.Add(words, s.Cell(1)); extras.Add((p, on) => { s.Select(Array.IndexOf(e.Values, p.Ask(e.Key, 0))); s.IsEnabled = on; }); }
+                else { var s = new Bar(t.Title, 0, e.Values.Length - 1, 1, i => set(e.Values[i])) { Show = i => e.Show(e.Values[i]) }; hint.Margin = new Thickness(2, 1, 0, 5); s.Box.RowDefinitions.Insert(1, new RowDefinition { Height = GridLength.Auto }); Grid.SetRow(s, 2); s.Box.Children.Add(hint.Alone().Cell(0, 1)); s.Name2.FontSize = 14.5; s.Name2.Foreground = Ui.W(1); s.Name2.Margin = new Thickness(2, 0, 0, 0); Grid.SetColumnSpan(s.Box, 2); row.Children.Add(s.Box); extras.Add((p, on) => { s.Put(Math.Max(0, Array.IndexOf(e.Values, p.Ask(e.Key, 0)))); s.IsEnabled = on; }); }
+                list.Children.Add(Tells(row, e.Key)); if (idle == null && Scene.Has(e.Key)) idle = e.Key;
+            }
+            var g = new Glass(28, .045, .55, 30, true).Cell(0, 0, 1, 5); g.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false, Content = list.At(0, 6, 0, 6), Margin = new Thickness(26, 12, 26, 12) }); return g;
+        }
+        void Side(bool d)
+        {
+            deep = d && more2 != null; foreach (var e in plain) e.Visibility = deep ? Visibility.Collapsed : Visibility.Visible; if (more2 != null) more2.Visibility = deep ? Visibility.Visible : Visibility.Collapsed; if (sides != null) sides.Select(deep ? 1 : 0); hush++; film = null; Play(deep ? idle : null);
+            var all = parts["mouse"]; parts["mouse"] = new[] { all[0] }.Concat(deep ? new[] { more2 } : plain).Concat(new[] { all.Last() }).ToArray();
+        }
+        void Turn(bool d) { if (d == deep) return; Side(d); double at = 0; foreach (var e in deep ? new[] { more2 } : plain) { Motion.Rise(e, at, d ? 22 : -22); at += .05; } }
         void BuildMouse()
         {
             info = core.Info; pageKind = info.Kind; Preset = info.Presets; Rates = info.Rates;
@@ -313,6 +358,8 @@ namespace Hayen
             hero = new Image { Source = Res.Image("mouse.png"), Stretch = Stretch.Uniform, MaxHeight = 218, Margin = new Thickness(0, 4, 0, 18) }; RenderOptions.SetBitmapScalingMode(hero, BitmapScalingMode.HighQuality); ar.Children.Add(hero); if (!info.Photo) { hero.Visibility = Visibility.Collapsed; ar.Children.Add(Ui.Icon("\uE962", 104, .9)); }
             msState = Ui.Text("", 13, .75); msState.TextWrapping = TextWrapping.Wrap; msState.TextAlignment = TextAlignment.Center; msState.HorizontalAlignment = HorizontalAlignment.Center; cell = new Gauge(13, true) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) }; ar.Children.Add(cell.Cell(0, 1)); ar.Children.Add(msState.At(0, 0, 0, 14).Cell(0, 2));
             reread = new Pill("현재 값 다시 읽기", async () => await core.ReadMouse(), false, 42, "\uE72C"); ar.Children.Add(reread.Cell(0, 3));
+            sides = null; more2 = null; extras.Clear(); if (info.Extras.Length > 0) { sides = new Segments("마우스", new[] { "기본", "고급" }, i => Turn(i == 1)) { VerticalAlignment = VerticalAlignment.Top }; ar.Children.Add(sides); hero.Margin = new Thickness(0, 54, 0, 18); }
+            heroArt = info.Photo ? hero : (FrameworkElement)ar.Children.OfType<TextBlock>().First(); heroFull = heroArt.Opacity; idle = film = null; scene = new Scene { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, info.Extras.Length > 0 ? 46 : 0, 0, 62) }; Motion.Rig(scene); Motion.Rig(heroArt); toldName = Ui.Text("", 13.5, 1, FontWeights.SemiBold); toldWhat = Ui.Text("", 12, .65); foreach (var x in new[] { toldName, toldWhat }) { x.TextAlignment = TextAlignment.Center; x.HorizontalAlignment = HorizontalAlignment.Center; x.TextWrapping = TextWrapping.Wrap; } toldWhat.Margin = new Thickness(0, 3, 0, 0); told = Ui.Col(toldName, toldWhat); told.VerticalAlignment = VerticalAlignment.Bottom; told.Opacity = 0; told.IsHitTestVisible = false; told.Margin = new Thickness(0, 0, 0, 12); ar.Children.Add(scene); ar.Children.Add(told);
             var right = Ui.Rows("Auto", "14", "*", "14", "Auto").Cell(2); top.Add(a, right);
 
             var b = new Glass(28, .045, .55, 30, true); var br = Ui.Rows("Auto", "Auto", "Auto").At(26, 16, 26, 22); b.Children.Add(br);
@@ -321,17 +368,18 @@ namespace Hayen
             br.Children.Add(new Grid().Add(Ui.Row(dpi, unit.At(10, 0, 0, 11)), badge));
             less = new Round("\uE738", "DPI 50 내리기", () => Draft(p => { p.DPI = info.Step(p.DPI, -1); return p; })); more = new Round("\uE710", "DPI 50 올리기", () => Draft(p => { p.DPI = info.Step(p.DPI, 1); return p; }));
             slider = new DpiSlider { Min = info.Min, Max = info.Max, Changed = v => Draft(p => { p.DPI = v; return p; }) }; var sl = Ui.Cols("Auto", "*", "Auto").At(0, 8, 0, 16).Cell(0, 1); sl.Add(less, slider.At(14, 0, 14).Cell(1), more.Cell(2)); br.Children.Add(sl);
-            presets = new Segments("DPI", Preset.Select(v => v.ToString("N0")).ToArray(), i => Draft(p => { p.DPI = Preset[i]; return p; })); br.Children.Add(presets.Cell(0, 2)); right.Children.Add(b);
+            presets = new Segments("DPI", Preset.Select(v => v.ToString("N0")).ToArray(), i => Draft(p => { p.DPI = Preset[i]; return p; })); br.Children.Add(presets.Cell(0, 2)); Tells(b, "dpi"); right.Children.Add(b);
 
             var c = new Glass(28, .045, .55, 30, true).Cell(0, 2); var cr = Ui.Rows("*", "Auto", "Auto", "20", "Auto", "Auto", "*").At(26, 12, 26, 14); c.Children.Add(cr);
             hz = new Segments("폴링레이트", Rates.Select(v => v + " Hz").ToArray(), i => Draft(p => { p.Polling = Rates[i]; return p; })); lod = new Segments("Lift-off distance", info.Lods ?? new[] { "-" }, i => Draft(p => { p.LOD = i; return p; }));
-            if (Rates.Length > 0) cr.Add(Ui.Text("폴링레이트", 13.5, .75, FontWeights.SemiBold).At(2, 0, 0, 9).Cell(0, 1), hz.Cell(0, 2)); if (info.Lods != null) cr.Add(Ui.Text("Lift-off distance", 13.5, .75, FontWeights.SemiBold).At(2, 0, 0, 9).Cell(0, 4), lod.Cell(0, 5)); right.Children.Add(c); if (Rates.Length == 0 && info.Lods == null) c.Visibility = Visibility.Hidden;
+            if (Rates.Length > 0) cr.Add(Ui.Text("폴링레이트", 13.5, .75, FontWeights.SemiBold).At(2, 0, 0, 9).Cell(0, 1), Tells(hz, "hz").Cell(0, 2)); if (info.Lods != null) cr.Add(Ui.Text("Lift-off distance", 13.5, .75, FontWeights.SemiBold).At(2, 0, 0, 9).Cell(0, 4), Tells(lod, "lod").Cell(0, 5)); right.Children.Add(c); if (Rates.Length == 0 && info.Lods == null) c.Visibility = Visibility.Hidden;
 
             motion = new Toggle("Motion Sync", () => Draft(p => { p.Motion = !p.Motion; return p; })); hyper = new Toggle(info.Toggles.Length > 1 ? info.Toggles[1] : "-", () => Draft(p => { p.Hyper = !p.Hyper; return p; }));
-            snap = new Toggle("Angle Snap", () => Draft(p => { p.Snap = !p.Snap; return p; })); int tn = info.Toggles.Length; var d = (tn > 2 ? Ui.Cols("*", "10", "*", "10", "*") : Ui.Cols("*", "14", "*")).Cell(0, 4); if (tn > 0) d.Add(Switch(info.Toggles[0], motion), Switch(info.Toggles[1], hyper).Cell(2)); if (tn > 2) d.Children.Add(Switch(info.Toggles[2], snap).Cell(4)); right.Children.Add(d);
+            snap = new Toggle("Angle Snap", () => Draft(p => { p.Snap = !p.Snap; return p; })); int tn = info.Toggles.Length; var d = (tn > 2 ? Ui.Cols("*", "10", "*", "10", "*") : Ui.Cols("*", "14", "*")).Cell(0, 4); if (tn > 0) d.Add(Tells(Switch(info.Toggles[0], motion), "motion"), Tells(Switch(info.Toggles[1], hyper), info.Toggles[1] == "Ripple" ? "ripple" : info.Toggles[1] == "HyperClick" ? "click" : null).Cell(2)); if (tn > 2) d.Children.Add(Tells(Switch(info.Toggles[2], snap), "snap").Cell(4)); right.Children.Add(d);
             msSave = new Pill("프로필 저장", core.SaveMouse); msLoad = new Pill("프로필 불러오기", core.LoadMouse); apply = new Pill("장비에 적용", async () => { if (info.View) Web(info.Url); else if (core.MsTrusted) await core.ApplyMouse(); else await core.TrustMouse(); }, true);
             var foot = Ui.Cols("Auto", "10", "Auto", "10", "Auto", "10", "Auto", "*", "Auto").Cell(0, 2); foot.Add(msSave, msLoad.Cell(2), (force = info.Profiles ? new Pill("내장 프로필 사용", async () => await core.UseOnboard(), false, 42, "\uE7A7") : new Pill("NinjaForce", () => Web(ForceUrl), false, 42, "\uE8A7")).Cell(4), (msFirm = new Pill("펌웨어", () => Web(info.Url), false, 42, "\uE8A7")).Cell(6), apply.Cell(8)); g.Children.Add(foot);
-            if (!info.Photo && !info.Profiles) force.Visibility = Visibility.Collapsed; if (info.Url == null) { msFirm.Visibility = Visibility.Collapsed; if (info.View) apply.Visibility = Visibility.Collapsed; } parts["mouse"] = new FrameworkElement[] { a, b, c, d, foot };
+            if (!info.Photo && !info.Profiles) force.Visibility = Visibility.Collapsed; if (info.Url == null) { msFirm.Visibility = Visibility.Collapsed; if (info.View) apply.Visibility = Visibility.Collapsed; } parts["mouse"] = new FrameworkElement[] { a, b, c, d, foot }; plain = Rates.Length == 0 && info.Lods == null ? new FrameworkElement[] { b, d } : new FrameworkElement[] { b, c, d };
+            if (info.Extras.Length > 0) right.Children.Add(more2 = BuildExtras()); Side(deep);
         }
         static Glass Switch(string s, Toggle t) { var g = new Glass(24, .045, .55, 22, true); g.Children.Add(Ui.Cols("*", "Auto").At(24, 16, 20, 16).Add(Ui.Text(s, 14.5, 1, FontWeights.SemiBold), t.Cell(1))); return g; }
         void Draft(Func<MouseProfile, MouseProfile> f) { core.Edit(f(core.Draft)); }
@@ -428,7 +476,7 @@ namespace Hayen
 
             cell.Set(core.MsPower);
             var p = core.Draft; bool ms = core.Ms != null && !core.Busy, dirty = core.Dirty && core.MsTrusted; bool now = here != "mouse"; dpi.Set(p.DPI, now); slider.Set(p.DPI); presets.Select(Array.IndexOf(Preset, p.DPI)); force.IsEnabled = !info.Profiles || ms; hz.Select(Array.IndexOf(Rates, p.Polling)); lod.Select(p.LOD); motion.Set(p.Motion); hyper.Set(p.Hyper); snap.Set(p.Snap);
-            bool own = ms && core.MsTrusted; foreach (var e in new UIElement[] { slider, less, more, presets, hz, lod, msLoad }) e.IsEnabled = own; reread.IsEnabled = ms; motion.IsEnabled = own && core.HasMotion; hyper.IsEnabled = own && core.HasHyper; snap.IsEnabled = own; if (!info.Readable) reread.IsEnabled = false; Rename(apply, info.View ? "공식 설정 열기" : core.MsTrusted ? "장비에 적용" : "변경 허용"); apply.IsEnabled = ms && (!core.MsTrusted || dirty); msSave.IsEnabled = ms && !core.Dirty && !info.View;
+            bool own = ms && core.MsTrusted; foreach (var x in extras) x(p, own && !info.View); if (film != null) Screen(); foreach (var e in new UIElement[] { slider, less, more, presets, hz, lod, msLoad }) e.IsEnabled = own; reread.IsEnabled = ms; motion.IsEnabled = own && core.HasMotion; hyper.IsEnabled = own && core.HasHyper; snap.IsEnabled = own; if (!info.Readable) reread.IsEnabled = false; Rename(apply, info.View ? "공식 설정 열기" : core.MsTrusted ? "장비에 적용" : "변경 허용"); apply.IsEnabled = ms && (!core.MsTrusted || dirty); msSave.IsEnabled = ms && !core.Dirty && !info.View;
             Ui.Swap(msState, dirty && !core.Unsent ? L.T("변경 사항 적용 대기") : (core.Ms != null && !core.MsTrusted ? L.T("보기 전용") + " · " : "") + core.MsStatus); if ((badge.Tag != null) != dirty) { badge.Tag = dirty ? "" : null; Motion.To(badge, OpacityProperty, dirty ? 1 : 0, .25); Motion.Scale(badge, dirty ? 1 : .8, .55, Motion.Bouncy); }
             DrawRows(); Say(core.Busy ? L.T("장치와 통신 중") : (string)core.Status, core.Bad && !core.Busy);
         }

@@ -42,7 +42,8 @@ namespace Hayen
             if (dev.Product == 0x0138 && Ask(7, 0, 1)[0] != 1) throw new Exception("마우스 응답 없음"); // the receiver answers for a sleeping mouse
             block = Ask(0x44, 0, 400); int n = block[3] & 15, r = block[2] & 15, most = model == 0x2E ? 12000 : 24000; if (block[0] != 0x64 || (block[1] & 0x1F) != 0x18 || n < 1 || n > 6 || Active < 0 || Active >= n || r < 1 || r > 4) throw new Refused();
             X = Dpi(7); Y = Dpi(27); if (X > most || Y > most) throw new Refused(); var p = new MouseProfile { DPI = X, Polling = 125 << (r - 1) };
-            Describe("sino520-" + model.ToString("x2"), model == 0x22, Steps(100, most, 100), new[] { 125, 250, 500, 1000 }, p.Polling); return p;
+            Describe("sino520-" + model.ToString("x2"), model == 0x22, Steps(100, most, 100), new[] { 125, 250, 500, 1000 }, p.Polling);
+            if (model == 0x22) { Offer("debounce", block[5] * 2, Extra.Range(2, 12, 2), v => Store(5, v / 2)); Offer("sleep", block[74] * 60, Extra.Minutes(Extra.Range(0, 20)), v => Store(74, v / 60)); } return p; // where the other two keep these is not known
         }
         /// <summary>
         /// Only the receiver knows the level, and only once the settings were read; before that it may say 100. Without an answer the copy in the settings of the GM3 has to do. Nothing is known about the M30.
@@ -57,15 +58,17 @@ namespace Hayen
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             var b = (byte[])block.Clone(); if (w.DPI != now.DPI) foreach (int table in new[] { 7, 27 }) { int at = table + 2 * Active, v = w.DPI / 100 - 1; b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); }
-            if (w.Polling != now.Polling) b[2] = (byte)(b[2] & 0xF0 | Array.IndexOf(new[] { 125, 250, 500, 1000 }, w.Polling) + 1); if (b.SequenceEqual(block)) return; Thread.Sleep(80 * Pace); Send(4, 0, b); Thread.Sleep(250 * Pace);
+            if (w.Polling != now.Polling) b[2] = (byte)(b[2] & 0xF0 | Array.IndexOf(new[] { 125, 250, 500, 1000 }, w.Polling) + 1); Save(b);
         }
+        void Store(int at, int v) { var b = (byte[])block.Clone(); b[at] = (byte)v; Save(b); }
+        void Save(byte[] b) { if (b.SequenceEqual(block)) return; Thread.Sleep(80 * Pace); Send(4, 0, b); Thread.Sleep(250 * Pace); block = b; }
     }
 
     /// <summary>Simulated mouse of the family. The first read after a question still gives the answer before it.</summary>
     public class SimLeobog : IFake
     {
         public int Pid = 0x0138, Model = 0x22, Cell = 88; public bool On = true, Awake = true, Deaf, BadSum; public List<string> Log = new List<string>(); public byte[] Block = new byte[400];
-        public SimLeobog() { new byte[] { 0x64, 0xF8, 0xA4, 0x34 }.CopyTo(Block, 0); var v = new[] { 4, 8, 16, 32 }; for (int i = 0; i < 4; i++) Block[7 + 2 * i] = Block[27 + 2 * i] = (byte)(v[i] - 1); for (int i = 47; i < 400; i++) Block[i] = (byte)(i * 7); }
+        public SimLeobog() { new byte[] { 0x64, 0xF8, 0xA4, 0x34 }.CopyTo(Block, 0); var v = new[] { 4, 8, 16, 32 }; for (int i = 0; i < 4; i++) Block[7 + 2 * i] = Block[27 + 2 * i] = (byte)(v[i] - 1); for (int i = 47; i < 400; i++) Block[i] = (byte)(i * 7); Block[5] = 4; Block[74] = 10; }
         public Device Device { get { return new Device { Path = "sim-leobog", Name = "2.4G Wireless Device", Vendor = 0x258A, Product = Pid, Page = 0xFF02, Usage = 2, Feature = 520 }; } }
         public IPipe Open() { return new P { s = this }; }
         class P : IPipe

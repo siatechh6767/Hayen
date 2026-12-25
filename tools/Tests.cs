@@ -67,7 +67,7 @@ static class Tests{
   b=new SimBus{Mouse=false,SharkOn=true};c=new Core(b,dir);string asks="";c.Ask=(h,t,o)=>{asks+=t;return Task.FromResult(say);};c.Scan().Wait();Ok("X3 found, nothing sent on connect",c.IsShark&&!c.SharkKnown&&c.Dirty&&!b.Log.Any(x=>x.StartsWith("FEAT")));
   say=false;c.ApplyMouse().Wait();Ok("X3 cancel sends nothing, warning shown",!b.Log.Any(x=>x.StartsWith("FEAT"))&&asks.Contains("복구할 수 없습니다"));say=true;c.ApplyMouse().Wait();Ok("X3 first apply sends sensor and polling only",string.Join(",",b.Log.Where(x=>x.StartsWith("FEAT")).Select(x=>x.Substring(5,2)))=="04,06"&&!c.Dirty);
   b.Log.Clear();var xd=c.Draft;xd.Polling=500;c.Edit(xd);c.ApplyMouse().Wait();Ok("X3 sends only what changed",b.Log.Count(x=>x.StartsWith("FEAT"))==1&&b.Log.Any(x=>x.StartsWith("FEAT 06-09-01-02-FD")));
-  c=new Core(b,dir);c.Scan().Wait();Ok("X3 last sent values remembered",c.SharkKnown&&c.Draft.Polling==500&&!c.Dirty);b.Mouse=true;c.Scan().Wait();Ok("second mouse does not steal the page",c.Items.Count(x=>!x.Keyboard)==2&&c.IsShark);c.Use(c.Items.First(x=>x.Name.Contains("Ten Air"))).Wait();Ok("open Ten Air",!c.IsShark&&c.Info.Kind=="ten");c.Scan().Wait();Ok("choice survives a scan",c.Info.Kind=="ten");c.Use(c.Items.First(x=>x.Dev.IsShark)).Wait();Ok("and back",c.IsShark);
+  c=new Core(b,dir);c.Scan().Wait();Ok("X3 last sent values remembered",c.SharkKnown&&c.Draft.Polling==500&&!c.Dirty);b.Mouse=true;c.Scan().Wait();Ok("second mouse does not steal the page",c.Items.Count(x=>!x.Keyboard)==2&&c.IsShark);c.Use(c.Items.First(x=>x.Name.Contains("Ten Air"))).Wait();Ok("open Ten Air",!c.IsShark&&c.Info.Kind.StartsWith("ten"));c.Scan().Wait();Ok("choice survives a scan",c.Info.Kind.StartsWith("ten"));c.Use(c.Items.First(x=>x.Dev.IsShark)).Wait();Ok("and back",c.IsShark);
   Ok("Ten Air protocol refuses the X3",Throws(()=>new MouseSession(b,b.List().First(x=>x.IsShark)))&&Throws(()=>Shark.Send(b,b.List().First(x=>x.IsMouse),xs,null)));
   // Logitech HID++
   Ok("DPI range list",LogiSession.Values(new byte[]{0,100,0xE0,50,0x01,0x2C,0,0}).SequenceEqual(new[]{100,150,200,250,300})&&LogiSession.Values(new byte[]{1,0x90,3,0x20,0,0}).SequenceEqual(new[]{400,800})&&LogiSession.Values(new byte[]{0xE0,50,1,0}).Length==0);
@@ -81,13 +81,13 @@ static class Tests{
   // plugging and unplugging
   b=new SimBus{Keyboard=false,Mouse=false};c=new Core(b,dir);c.Scan().Wait();Ok("nothing connected, nothing listed",c.Items.Count==0);
   b.Mouse=true;c.Poll().Wait();Ok("plug in: listed on the next tick",c.Items.Count==1&&c.Items[0].Ready&&((string)c.Status).Contains("연결됨"));
-  b.Logi=new SimLogi.State{On=false};c.Poll().Wait();Ok("second mouse listed beside the first, asks to be switched on",c.Items.Count==2&&c.Items[1].Asleep&&((string)c.Items[1].Status).Contains("전원")&&c.Info.Kind=="ten");
+  b.Logi=new SimLogi.State{On=false};c.Poll().Wait();Ok("second mouse listed beside the first, asks to be switched on",c.Items.Count==2&&c.Items[1].Asleep&&((string)c.Items[1].Status).Contains("전원")&&c.Info.Kind.StartsWith("ten"));
   b.Logi.On=true;c.Poll().Wait();Ok("wakes up: ready one tick later",c.Items[1].Ready&&c.Items[1].Name.Contains("SUPERLIGHT"));
   b.Extra.Add(new Device{Path="nn",Name="NoName Mouse",Vendor=0x9999,Product=1,Page=1,Usage=2});c.Poll().Wait();Ok("unknown brand listed too",c.Items.Count==3&&c.Items[2].Name=="NoName Mouse");
   c.Use(c.Items[1]).Wait();var ld=c.Draft;ld.DPI=1200;c.Edit(ld);b.Keyboard=true;c.Poll().Wait();Ok("plugging another device keeps unsaved edits",c.IsLogi&&c.Draft.DPI==1200&&c.Dirty&&c.Items.Count==4);
   b.Logi=null;c.Poll().Wait();Ok("unplug: card gone, page falls back",c.Items.Count==3&&!c.IsLogi&&c.Ms!=null&&((string)c.Status).Contains("해제"));
   Ok("normal start without --demo",Demo.Simulated(null)!=null);Ok("demo start",Demo.Simulated("--demo")!=null&&Demo.Simulated("--demo=SimPulsar").Fake!=null);
-  BoardTests.Run(Ok,dir);AtkTests.Run(Ok,dir);MakerTests.Run(Ok,dir);HallTests.Run(Ok,dir);UpdateTests.Run(Ok,dir);PowerTests.Run(Ok,dir);
+  BoardTests.Run(Ok,dir);AtkTests.Run(Ok,dir);MakerTests.Run(Ok,dir);HallTests.Run(Ok,dir);UpdateTests.Run(Ok,dir);PowerTests.Run(Ok,dir);ExtraTests.Run(Ok,dir);LogiExtraTests.Run(Ok,dir);
   // Read-only: enumerating must match v0.3's diagnostics page. No device is opened for writing.
   var real=new HidBus().List();Console.WriteLine("real HID interfaces: "+real.Count+", supported: "+real.Count(x=>x.IsMouse||x.IsKeyboard));Ok("enumerate real HID",real.Count>0);
   // every Korean literal in the source needs an English entry with the same placeholders

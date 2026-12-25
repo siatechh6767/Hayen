@@ -28,12 +28,16 @@ namespace Hayen
             var r = Get(3); word = r[1] | r[2] << 8; X = Y = ((word & 0x1FF) + 1) * Step; int h = (word >> 9 & 3) - (M3k ? 0 : 2); bool fast = (word & 0x2000) != 0; if (X > (M3k ? 20000 : 12000) || h < 0 || h > (M3k ? 2 : 1)) throw new Refused();
             // At USB full speed the mouse always runs at 1000 Hz. Leaving full speed reconnects it, so faster rates are offered only when it is at high speed already.
             var p = new MouseProfile { DPI = X, LOD = h, Polling = fast ? Rates[word >> 11 & 3] : 1000 };
-            Describe("zaunkoenig-" + dev.Product.ToString("x4"), false, Steps(Step, M3k ? 20000 : 12000, Step), fast ? Rates : new[] { 1000 }, p.Polling, M3k ? new[] { "1 mm", "2 mm", "3 mm" } : new[] { "2 mm", "3 mm" }); return p;
+            Describe("zaunkoenig-" + dev.Product.ToString("x4"), false, Steps(Step, M3k ? 20000 : 12000, Step), fast ? Rates : new[] { 1000 }, p.Polling, M3k ? new[] { "1 mm", "2 mm", "3 mm" } : new[] { "2 mm", "3 mm" }); Offer("snap", word >> 14 & 1, Extra.OffOn, v => Put(word & ~0x4000 | v << 14, 0xA000)); return p;
         }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
-            int n = word; if (w.DPI != now.DPI) n = n & ~0x1FF | w.DPI / Step - 1; if (w.LOD != now.LOD) n = n & ~0x600 | w.LOD + (M3k ? 0 : 2) << 9; if (w.Polling != now.Polling) n = n & ~0x1800 | Array.IndexOf(Rates, w.Polling) << 11;
-            if ((n & 0xE000) != (word & 0xE000)) throw new Exception("Command not allowed"); var q = new byte[dev.Feature]; q[0] = 3; q[1] = (byte)n; q[2] = (byte)(n >> 8); if (!pipe.SetFeature(q)) throw new Exception("마우스 응답 없음"); Settle.For(50);
+            int n = word; if (w.DPI != now.DPI) n = n & ~0x1FF | w.DPI / Step - 1; if (w.LOD != now.LOD) n = n & ~0x600 | w.LOD + (M3k ? 0 : 2) << 9; if (w.Polling != now.Polling) n = n & ~0x1800 | Array.IndexOf(Rates, w.Polling) << 11; if (n != word) Put(n, 0xE000);
+        }
+        /// <summary>keep: bits that this change must leave alone. USB speed and the main button are never changed.</summary>
+        void Put(int n, int keep)
+        {
+            if ((n & keep) != (word & keep)) throw new Exception("Command not allowed"); var q = new byte[dev.Feature]; q[0] = 3; q[1] = (byte)n; q[2] = (byte)(n >> 8); if (!pipe.SetFeature(q)) throw new Exception("마우스 응답 없음"); Settle.For(50); word = n;
         }
     }
 

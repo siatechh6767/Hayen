@@ -41,14 +41,19 @@ namespace Hayen
         public virtual void Prepare() { Read(); }
         /// <summary>Reads the battery, or null when the mouse has none or its reply is not understood. Runs after Prepare and never changes anything.</summary>
         public virtual Power Battery() { return null; }
-        public MouseProfile Read() { try { return Values(); } catch (Refused) { throw new AtkSession.Unknown(Name, Url); } }
-        bool Same(MouseProfile a, MouseProfile b) { return a.DPI == b.DPI && (Info.Rates.Length == 0 || a.Polling == b.Polling) && (Info.Lods == null || a.LOD == b.LOD) && (Info.Toggles.Length < 1 || a.Motion == b.Motion && a.Hyper == b.Hyper) && (Info.Toggles.Length < 3 || a.Snap == b.Snap); }
+        /// <summary>Offers one more setting from Values. The names are in Options.cs; set runs after Write, only when that setting was changed.</summary>
+        protected void Offer(string key, int value, int[] values, Action<int> set, string[] names = null) { extras.Offer(key, value, values, set, names); }
+        readonly Extras extras = new Extras(); int most;
+        /// <summary>A setting that answered before and is missing now was only missed, so the mouse is read once more.</summary>
+        MouseProfile Look() { for (int i = 0; ; i++) { extras.Clear(); var p = extras.Put(Values(), Info); int n = Info.Extras.Length; if (n >= most || i > 0) { most = Math.Max(most, n); return p; } } }
+        public MouseProfile Read() { try { return Look(); } catch (Refused) { throw new AtkSession.Unknown(Name, Url); } }
+        bool Same(MouseProfile a, MouseProfile b) { return a.DPI == b.DPI && (Info.Rates.Length == 0 || a.Polling == b.Polling) && (Info.Lods == null || a.LOD == b.LOD) && (Info.Toggles.Length < 1 || a.Motion == b.Motion && a.Hyper == b.Hyper) && (Info.Toggles.Length < 3 || a.Snap == b.Snap) && a.SameMore(b); }
         public virtual void Apply(MouseProfile w, MouseProfile now)
         {
             if (Info.View) throw new Exception("Command not allowed"); if (!Info.Fits(w)) throw new Exception("프로필 값이 올바르지 않습니다.");
-            if (!Same(Values(), now)) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.");
+            w = Info.Fill(w, now); if (!Same(Look(), now)) throw new Exception("장치 값이 바뀌었습니다. 현재 값을 다시 읽으세요.");
             if (w.DPI != now.DPI && X != Y) throw new Exception("가로와 세로 DPI가 다르게 설정된 마우스입니다. DPI는 공식 프로그램에서 바꾸세요.");
-            Write(w, now); if (!Same(Values(), w)) throw new Exception("설정 적용 확인 실패");
+            Write(w, now); extras.Send(w, now); if (!Same(Look(), w)) throw new Exception("설정 적용 확인 실패");
         }
 
         /// <summary>Describes the mouse. Only DPI steps, rates, heights and switches given here can be chosen. The current value is always kept as a choice.</summary>

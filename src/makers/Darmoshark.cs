@@ -44,15 +44,20 @@ namespace Hayen
             sensor = Ask(4, 1, 1); system = Ask(4, 3, 3); int max = mouse >= 0x0812 ? 40000 : 30000, stage = sensor[14], z = system[9], mask = sensor[15]; if (stage > 4 || (mask >> stage & 1) == 0 || mask > 31 || z > 6 || sensor[5] > 1 || sensor[6] > 1 || sensor[7] > 1) throw new Refused();
             int at = 16 + 4 * stage; X = sensor[at] | sensor[at + 1] << 8; Y = sensor[at + 2] | sensor[at + 3] << 8; if (X < 50 || X > max || Y < 50 || Y > max) throw new Refused();
             var p = new MouseProfile { DPI = X, Polling = Rates[Math.Max(0, z - 1)], Snap = sensor[5] == 1, Hyper = sensor[6] == 1, Motion = sensor[7] == 1 }; bool lod = sensor[12] < 3; if (lod) p.LOD = sensor[12];
-            Describe("darmoshark-" + mouse.ToString("x4"), false, Steps(50, max, 50), Rates.Take(h[6] == 0 ? 6 : h[6]).ToArray(), p.Polling, lod ? new[] { "Low", "Medium", "High" } : null, Three); return p;
+            Describe("darmoshark-" + mouse.ToString("x4"), false, Steps(50, max, 50), Rates.Take(h[6] == 0 ? 6 : h[6]).ToArray(), p.Polling, lod ? new[] { "Low", "Medium", "High" } : null, Three);
+            // byte 8 is the esports mode, which excludes this one. It is not offered, because above 2000 Hz the mouse switches it on by itself
+            Offer("turbo", sensor[8] + sensor[9] > 1 ? -1 : sensor[9], Extra.OffOn, v => { sensor[8] = 0; sensor[9] = (byte)v; Put(true); }); Offer("angle", (sbyte)sensor[13], Extra.Range(-30, 30), v => { sensor[13] = (byte)v; Put(true); });
+            Offer("debounce", system[10], Extra.Range(0, 20), v => { system[10] = (byte)v; Put(false); }); Offer("sleep", system[5] | system[6] << 8, Extra.Minutes(1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 60, 120, 240), v => { system[5] = system[7] = (byte)v; system[6] = system[8] = (byte)(v >> 8); Put(false); }); return p; // the second time is for Bluetooth and always the same
         }
+        /// <summary>Sends one of the two blocks as it is now. The second request makes the mouse remember.</summary>
+        void Put(bool first) { if (first) Ask(4, 0x3C, 2, sensor); else Ask(4, 0x10, 4, system); Ask(10, 1, 1); }
         /// <summary>State 1 is charging, 2 full; 0 and 3 are both on battery.</summary>
         public override Power Battery() { return Power.Of(status[12], status[11] > 3 ? (bool?)null : status[11] == 1); }
         protected override void Write(MouseProfile w, MouseProfile now)
         {
             var v = (byte[])sensor.Clone(); if (w.DPI != now.DPI) { int at = 16 + 4 * v[14]; v[at] = v[at + 2] = (byte)w.DPI; v[at + 1] = v[at + 3] = (byte)(w.DPI >> 8); }
-            v[5] = (byte)(w.Snap ? 1 : 0); v[6] = (byte)(w.Hyper ? 1 : 0); v[7] = (byte)(w.Motion ? 1 : 0); if (Info.Lods != null) v[12] = (byte)w.LOD; if (!v.SequenceEqual(sensor)) { Ask(4, 0x3C, 2, v); Ask(10, 1, 1); } // the second one makes the mouse remember
-            if (w.Polling != now.Polling) { var s = (byte[])system.Clone(); int i = Array.IndexOf(Rates, w.Polling); s[9] = (byte)(i == 0 ? 0 : i + 1); Ask(4, 0x10, 4, s); Ask(10, 1, 1); }
+            v[5] = (byte)(w.Snap ? 1 : 0); v[6] = (byte)(w.Hyper ? 1 : 0); v[7] = (byte)(w.Motion ? 1 : 0); if (Info.Lods != null) v[12] = (byte)w.LOD; if (!v.SequenceEqual(sensor)) { sensor = v; Put(true); }
+            if (w.Polling != now.Polling) { int i = Array.IndexOf(Rates, w.Polling); system[9] = (byte)(i == 0 ? 0 : i + 1); Put(false); }
         }
     }
 
@@ -71,7 +76,7 @@ namespace Hayen
                 s.Log.Add(BitConverter.ToString(m)); if (m.Length != 65 || m[0] != 0 || (byte)m.Sum(x => x) != 0xA1) return; bool air = s.Pid == 0x0801; var r = new byte[65]; r[1] = m[1]; r[4] = m[4]; int family = m[1] & 0xBF;
                 if (family == 1 || air && !s.On) { r[1] = 1; r[3] = (byte)(s.On ? 0x99 : 0x87); r[4] = (byte)(s.On ? 1 : 3); r[5] = (byte)(s.On ? 1 : 0); r[6] = 6; r[7] = 0x15; r[8] = 0x19; r[9] = (byte)s.Mouse; r[10] = (byte)(s.Mouse >> 8); r[11] = s.Plug; r[12] = s.Cell; }
                 else if ((m[1] >= 0x40) != air) return; else if (family == 10) s.Saved = true; else if (m[4] == 1) s.Sensor.CopyTo(r, 5); else if (m[4] == 3) s.System.CopyTo(r, 5);
-                else if (!s.Deaf) { s.Saved = false; if (m[4] == 2) Array.Copy(m, 5, s.Sensor, 0, 54); else if (m[4] == 4) Array.Copy(m, 5, s.System, 0, 16); }
+                else if (!s.Deaf) { s.Saved = false; if (m[4] == 2) Array.Copy(m, 5, s.Sensor, 0, 54); else if (m[4] == 4) Array.Copy(m, 5, s.System, 0, 16); if (s.System[4] > 4 && s.Sensor[3] + s.Sensor[4] == 0) s.Sensor[3] = 1; }
                 r[64] = (byte)(0xA1 - r.Sum(x => x)); answers.Enqueue(new byte[65]); answers.Enqueue(r);
             }
         }

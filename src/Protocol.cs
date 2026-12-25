@@ -62,7 +62,12 @@ namespace Hayen
     public struct MouseProfile
     {
         public int DPI, Polling, LOD; public bool Motion, Hyper, Snap;
-        public bool Same(MouseProfile o) { return DPI == o.DPI && Polling == o.Polling && LOD == o.LOD && Motion == o.Motion && Hyper == o.Hyper && Snap == o.Snap; }
+        /// <summary>Extra settings by name (Options.cs). Never changed in place, since copies of a profile share it.</summary>
+        public Dictionary<string, int> More;
+        public int Ask(string key, int other) { int v; return More != null && More.TryGetValue(key, out v) ? v : other; }
+        public MouseProfile With(string key, int v) { var m = More == null ? new Dictionary<string, int>() : new Dictionary<string, int>(More); m[key] = v; More = m; return this; }
+        public bool SameMore(MouseProfile o) { int a = More == null ? 0 : More.Count, b = o.More == null ? 0 : o.More.Count; if (a != b) return false; if (a > 0) foreach (var m in More) { int v; if (!o.More.TryGetValue(m.Key, out v) || v != m.Value) return false; } return true; }
+        public bool Same(MouseProfile o) { return DPI == o.DPI && Polling == o.Polling && LOD == o.LOD && Motion == o.Motion && Hyper == o.Hyper && Snap == o.Snap && SameMore(o); }
     }
 
     /// <summary>Ninjutso Ten Air feature-report protocol. Every write is read back.</summary>
@@ -70,7 +75,7 @@ namespace Hayen
     {
         public static int Pace = 1; // the simulator sets 0 to skip device settle time
         readonly IPipe pipe; readonly Device dev; readonly IBus bus; byte profile, stage; public int Model { get; private set; }
-        public bool HasMotion, HasHyper;
+        public bool HasMotion, HasHyper; readonly Extras extras = new Extras(); public MouseInfo Info { get; private set; }
 
         public MouseSession(IBus bus, Device d)
         {
@@ -93,9 +98,10 @@ namespace Hayen
             Array.Copy(args, 0, d, 7, args.Length);
             Write(pipe, dev.Feature, 6, d);
         }
-        byte[] Read(byte cmd, byte prof, params byte[] args)
+        byte[] Read(byte cmd, byte prof, params byte[] args) { return Try(3, cmd, prof, args); }
+        byte[] Try(int tries, byte cmd, byte prof, params byte[] args)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < tries; i++)
             {
                 Command(cmd, prof, args);
                 Wait(30 + 30 * i);
@@ -138,7 +144,13 @@ namespace Hayen
             p.LOD = Read(8, profile)[0]; if (p.LOD > 2) throw new Exception("LOD 미확인");
             p.Motion = Flag(0x0E, out HasMotion);
             p.Hyper = Flag(0x17, out HasHyper);
-            return p;
+            extras.Clear(); Option("mode", 0x0B, 0x0C, new[] { 0, 1 }, new[] { "High Speed", "Competitive" }); Option("slam", 0x29, 0x2A, new[] { 0, 1, 2 }, Extra.Three); Option("sleep", 0x18, 0x19, Extra.Minutes(Extra.Range(1, 15)), null, 60);
+            return extras.Put(p, Info = new MouseInfo());
+        }
+        /// <summary>Older firmware may lack one of these and then answers with zeros only; such a setting is not offered.</summary>
+        void Option(string key, byte set, byte get, int[] values, string[] names, int unit = 1)
+        {
+            int v; try { v = Try(1, get, profile)[0]; } catch { return; } extras.Offer(key, v * unit, values, n => SetOption(set, get, (byte)(n / unit)), names);
         }
         void SetDpi(int dpi)
         {
@@ -169,14 +181,14 @@ namespace Hayen
             if (want.Polling != now.Polling) { byte n = 1; for (int hz = want.Polling; hz > 1000; hz /= 2) n++; SetOption(5, 6, n); }
             if (want.LOD != now.LOD) SetOption(7, 8, (byte)want.LOD);
             if (HasMotion && want.Motion != now.Motion) SetOption(0x0D, 0x0E, (byte)(want.Motion ? 1 : 0));
-            if (HasHyper && want.Hyper != now.Hyper) SetOption(0x16, 0x17, (byte)(want.Hyper ? 1 : 0));
+            if (HasHyper && want.Hyper != now.Hyper) SetOption(0x16, 0x17, (byte)(want.Hyper ? 1 : 0)); extras.Send(want, now);
         }
     }
 
     /// <summary>In-memory QK61 + Ten Air for tests and "--demo". Never touches USB.</summary>
     public class SimBus : IBus
     {
-        public byte[] Map; public int Dpi = 1600, Hz = 1, Lod = 1, Motion = 1, Hyper = 0, Cell = 82, Plug = 0;
+        public byte[] Map; public int Dpi = 1600, Hz = 1, Lod = 1, Motion = 1, Hyper = 0, Cell = 82, Plug = 0, Mode = 0, Slam = 1, Sleep = 5; public bool Plain; /* older firmware without the extra settings */
         public List<string> Log = new List<string>();
         public bool Keyboard = true, Mouse = true, SharkOn = false; public SimFgg.State Fgg; public SimDeer.State Deer; public SimKeychron Analog; public Dictionary<int, byte[]> Lamp = new Dictionary<int, byte[]> { { 3, new byte[] { 0, 120, 5, 128, 140, 255 } } }; public int Lit; /* VIA lighting channels: brightness, effect, speed, hue, saturation */ public SimLogi.State Logi; public SimAtk.State Atk; public SimRazer.State Razer; public IFake Fake;
         readonly Device logi = new Device { Path = "sim-logi", Name = "USB Receiver", Vendor = 0x046D, Product = 0xC54D, Page = 0xFF00, Usage = 2, Input = 20, Output = 20 };
@@ -254,6 +266,10 @@ namespace Hayen
                     case 0x0E: v = s.Motion; break;
                     case 0x16: s.Hyper = b[8]; break;
                     case 0x17: v = s.Hyper; break;
+                    case 0x0B: s.Mode = b[8]; break;
+                    case 0x29: s.Slam = b[8]; break;
+                    case 0x18: s.Sleep = b[8]; break;
+                    case 0x0C: case 0x2A: case 0x19: if (s.Plain) { Array.Clear(r, 1, r.Length - 1); return true; } v = b[1] == 0x0C ? s.Mode : b[1] == 0x2A ? s.Slam : s.Sleep; break;
                 }
                 if (v >= 0) r[8] = (byte)v;
                 return true;

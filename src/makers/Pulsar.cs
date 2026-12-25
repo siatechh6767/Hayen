@@ -35,7 +35,7 @@ namespace Hayen
         /// <summary>q[0] is the report number, q[1] always 0, then the command; a 16-bit sum of the first 62 bytes ends the message.</summary>
         void Send(params byte[] c)
         {
-            bool read = c[1] >= 0x80; if (!read && !(c[0] == 5 && c[1] == 2 || c[0] == 7 && c[1] >= 2 && c[1] <= 5)) throw new Exception("Command not allowed");
+            bool read = c[1] >= 0x80; if (!read && !(c[0] == 5 && c[1] == 2 || c[0] == 7 && c[1] >= 2 && c[1] <= 5 || c[0] == 4 && c[1] == 3)) throw new Exception("Command not allowed");
             var q = new byte[65]; c.CopyTo(q, 2); int sum = q.Take(63).Sum(x => x); q[63] = (byte)sum; q[64] = (byte)(sum >> 8); if (!pipe.SetFeature(q)) throw new Exception("마우스 응답 없음"); Settle.For(25);
         }
         /// <summary>Asks and returns the message without its report number.</summary>
@@ -46,7 +46,8 @@ namespace Hayen
             var p = new MouseProfile(); var d = Ask(5, 0x82, 5); X = d[7] | d[8] << 8; Y = d[9] | d[10] << 8; if (X < 50 || X > 32000 || Y < 50 || Y > 32000) throw new Refused(); p.DPI = X;
             int a = Ask(7, 0x85, 2)[7], b = Ask(7, 0x83, 2)[7], c = Ask(7, 0x84, 2)[7], h = Array.IndexOf(Heights, Ask(7, 0x82, 3)[8]), t = Ask(8, 0x85, 3)[7]; bool sw = a < 2 && b < 2 && c < 2; if (sw) { p.Motion = a == 1; p.Hyper = b == 1; p.Snap = c == 1; } if (h >= 0) p.LOD = h;
             int at = Array.IndexOf(new[] { 240, 120, 60, 30, 15, 8, 4 }, t), hz = at < 0 ? 0 : new[] { 125, 250, 500, 1000, 2000, 4000, 8000 }[at]; p.Polling = hz; // shown only: how to change it is not known
-            Describe("pulsar-" + dev.Product.ToString("x4"), false, Steps(50, 26000, 50), new int[0], hz, h < 0 ? null : new[] { "0.7 mm", "1 mm", "2 mm" }, sw ? Three : null, false, "이 모델의 폴링레이트는 보기만 됩니다. 나머지 값은 바꿀 수 있습니다."); return p;
+            Describe("pulsar-" + dev.Product.ToString("x4"), false, Steps(50, 26000, 50), new int[0], hz, h < 0 ? null : new[] { "0.7 mm", "1 mm", "2 mm" }, sw ? Three : null, false, "이 모델의 폴링레이트는 보기만 됩니다. 나머지 값은 바꿀 수 있습니다.");
+            byte[] q = null; try { q = Ask(4, 0x83, 3); } catch { } if (q != null && q[1] == 4 && q[2] == 0x83) Offer("debounce", q[7], Extra.Range(0, 15), v => Send(4, 3, 3, 0, 0, 1, (byte)v)); return p; // the reply has to repeat the question, as with the battery
         }
         /// <summary>A reply left over from another question would look like a low level, so it has to repeat this one. Whether it charges is not told.</summary>
         public override Power Battery() { var d = Ask(8, 0x81, 1); return d[1] == 8 && d[2] == 0x81 ? Power.Of(d[6]) : null; }
@@ -62,19 +63,24 @@ namespace Hayen
         public PulsarPro(IBus bus, Device d) : base(bus, d, true) { }
         protected override string Name { get { return dev.Product == 0x7401 ? "Pulsar ZywOo The Chosen X" : "Pulsar Pro Series"; } } protected override string Url { get { return PulsarMakers.Url; } }
         /// <summary>First byte: command. Second: 0 to read, 1 to change. The reply repeats the command; A6 is a refusal, A7 means busy.</summary>
-        byte[] Ask(byte command, params byte[] v)
+        byte[] Ask(byte command, params byte[] v) { return Ask(command == 0xB4 ? 400 : 1000, command, v); }
+        byte[] Ask(int ms, byte command, byte[] v)
         {
-            if (!new byte[] { 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xC3 }.Contains(command)) throw new Exception("Command not allowed"); var q = new byte[65]; q[1] = command; v.CopyTo(q, 2);
-            bool cell = command == 0xB4; for (int i = 0; i < (cell ? 3 : 8); i++) { pipe.Write(q); var r = Wait(cell ? 400 : 1000, x => x[1] == command || x[1] == 0xA6 || x[1] == 0xA7); if (r[1] == 0xA6) throw new Refused(); if (r[1] == command) return r.Skip(1).ToArray(); Settle.For(50); }
+            if (!new byte[] { 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xC2, 0xC3, 0xC4 }.Contains(command)) throw new Exception("Command not allowed"); var q = new byte[65]; q[1] = command; v.CopyTo(q, 2);
+            bool cell = command == 0xB4; for (int i = 0; i < (cell ? 3 : 8); i++) { pipe.Write(q); var r = Wait(ms, x => x[1] == command || x[1] == 0xA6 || x[1] == 0xA7); if (r[1] == 0xA6) { if (!stale) throw new Refused(); stale = false; continue; } if (r[1] == command) return r.Skip(1).ToArray(); Settle.For(50); }
             throw new Exception("마우스 응답 없음");
         }
-        byte[] stages; int Flag(byte command) { try { int v = Ask(command, 0)[2]; return v < 2 ? v : -1; } catch (Refused) { return -1; } }
+        /// <summary>A setting not every model has. After the first silence the others are not asked, and one late refusal is skipped, since it names no question.</summary>
+        byte[] Maybe(byte command) { if (mute) return null; try { return Ask(250, command, new byte[] { 0 }); } catch (Refused) { return null; } catch { mute = stale = true; return null; } }
+        bool mute, stale; byte[] stages; int Flag(byte command) { try { int v = Ask(command, 0)[2]; return v < 2 ? v : -1; } catch (Refused) { return -1; } }
         protected override MouseProfile Values()
         {
             var p = new MouseProfile(); stages = Ask(0xB1, 0); int n = stages[2], at = 4 + stages[3] * 4; if (n < 1 || n > 6 || stages[3] >= n) throw new Refused(); X = stages[at] | stages[at + 1] << 8; Y = stages[at + 2] | stages[at + 3] << 8; if (X < 50 || X > 32000 || Y < 50 || Y > 32000) throw new Refused(); p.DPI = X;
             var rates = new[] { 125, 250, 500, 1000, 2000, 4000, 8000 }; var z = Ask(0xB2, 0); p.Polling = z[2] | z[3] << 8; if (!rates.Contains(p.Polling)) throw new Refused(); int h = Ask(0xB3, 0)[2]; bool high = h >= 1 && h <= 3; if (high) p.LOD = h - 1;
             int a = Flag(0xB5), b = Flag(0xB6), c = Flag(0xB7); bool sw = a >= 0 && b >= 0 && c >= 0; if (sw) { p.Motion = a == 1; p.Hyper = b == 1; p.Snap = c == 1; }
-            Describe("pulsar-" + dev.Product.ToString("x4"), false, Steps(50, 32000, 50), rates, p.Polling, high ? new[] { "Low", "Medium", "High" } : null, sw ? Three : null); return p;
+            Describe("pulsar-" + dev.Product.ToString("x4"), false, Steps(50, 32000, 50), rates, p.Polling, high ? new[] { "Low", "Medium", "High" } : null, sw ? Three : null);
+            var t = Maybe(0xC4); if (t != null) Offer("turbo", t[2], Extra.OffOn, v => Set(0xC4, (byte)v)); t = Maybe(0xB8); if (t != null) Offer("angle", (sbyte)t[2], Extra.Range(-30, 30), v => Set(0xB8, (byte)v));
+            t = Maybe(0xC2); if (t != null) { long ms = BitConverter.ToUInt32(t, 2); Offer("sleep", ms % 1000 == 0 && ms <= 1800000 ? (int)(ms / 1000) : -1, new[] { 10, 30, 60, 120, 300, 600, 1800 }, v => Set(0xC2, BitConverter.GetBytes(v * 1000))); } return p;
         }
         /// <summary>Unlike the other replies, this one has its value right after the command.</summary>
         public override Power Battery() { var r = Ask(0xB4, 0); return Power.Of(r[1], r[6] < 2 ? r[6] == 1 : (bool?)null); }
@@ -90,7 +96,7 @@ namespace Hayen
     /// <summary>Simulated XS-1 and Pro mice. Log holds what was sent, without the report number.</summary>
     public class SimPulsar : IFake
     {
-        public int Pid = 0x5402, Dpi = 800, DpiY = 800, Rate = 1000, Lod = 1, Stage = 1, Cell = 76, Plug = 1; public bool On = true, Deaf, NoSwitches, Stale; public bool[] Flags = { true, false, false }; public List<string> Log = new List<string>(); public int[] Others = { 400, 0, 3200 };
+        public int Pid = 0x5402, Dpi = 800, DpiY = 800, Rate = 1000, Lod = 1, Stage = 1, Cell = 76, Plug = 1, Bounce = 3, Late, Turbo, Angle, Sleep = 60; public bool On = true, Deaf, NoSwitches, Stale; public bool[] Flags = { true, false, false }; public List<string> Log = new List<string>(); public int[] Others = { 400, 0, 3200 };
         bool Pro { get { return Pid == 0x5405 || Pid == 0x7401; } }
         public Device Device { get { return Pro ? new Device { Path = "sim-pulsar", Name = "Pulsar", Vendor = 0x3710, Product = Pid, Page = 1, Usage = 0, Input = 65, Output = 65 } : new Device { Path = "sim-pulsar", Name = "Pulsar", Vendor = 0x3710, Product = Pid, Page = 0xFFFF, Usage = 1, Feature = 65 }; } }
         public IPipe Open() { return new P { s = this }; }
@@ -104,13 +110,13 @@ namespace Hayen
                 s.Log.Add(BitConverter.ToString(m, 1, 12)); if (!s.On || m.Length != 65 || m[0] != 0 || m[1] != 0 || (m.Take(63).Sum(x => x) & 0xFFFF) != (m[63] | m[64] << 8)) return s.On; var r = (byte[])m.Clone(); int g = m[2], c = m[3]; Func<int, int> v = i => m[8 + i];
                 if (g == 5 && c == 0x82) { r[8] = (byte)s.Dpi; r[9] = (byte)(s.Dpi >> 8); r[10] = (byte)s.DpiY; r[11] = (byte)(s.DpiY >> 8); } else if (g == 5 && c == 2) { if (!s.Deaf) { s.Dpi = v(0) | v(1) << 8; s.DpiY = v(2) | v(3) << 8; } }
                 else if (g == 7 && c == 0x82) r[9] = new byte[] { 7, 10, 20 }[s.Lod]; else if (g == 7 && c == 2) s.Lod = Array.IndexOf(new[] { 7, 10, 20 }, v(1)); else if (g == 8 && c == 0x81) { if (s.Stale) return true; r[7] = (byte)s.Cell; } else if (g == 8 && c == 0x85) r[8] = (byte)(s.Rate <= 1000 ? 30000 / s.Rate : s.Rate == 2000 ? 15 : 32000 / s.Rate);
-                else if (g == 7) { int i = (c & 15) == 5 ? 0 : (c & 15) == 3 ? 1 : 2; if (c >= 0x80) r[8] = (byte)(s.Flags[i] ? 1 : 0); else s.Flags[i] = v(0) == 1; } last = r; return true;
+                else if (g == 4 && c == 0x83) { if (s.Bounce < 0) return true; r[8] = (byte)s.Bounce; } else if (g == 4 && c == 3) s.Bounce = v(0); else if (g == 7) { int i = (c & 15) == 5 ? 0 : (c & 15) == 3 ? 1 : 2; if (c >= 0x80) r[8] = (byte)(s.Flags[i] ? 1 : 0); else s.Flags[i] = v(0) == 1; } last = r; return true;
             }
             public void Write(byte[] m)
             {
-                s.Log.Add(BitConverter.ToString(m, 1, 16)); if (!s.On || m.Length != 65) return; var r = new byte[65]; r[1] = m[1]; q.Enqueue(new byte[65]); if (busy-- > 0) { r[1] = 0xA7; q.Enqueue(r); return; } int c = m[1]; bool set = m[2] == 1;
+                s.Log.Add(BitConverter.ToString(m, 1, 16)); if (!s.On || m.Length != 65) return; var r = new byte[65]; r[1] = m[1]; q.Enqueue(new byte[65]); if (s.Late == 1 && m[1] == 0xC4) { s.Late = 2; q.Clear(); return; } if (s.Late == 2) { s.Late = 0; r[1] = 0xA6; q.Enqueue(r); r = new byte[65]; r[1] = m[1]; } if (busy-- > 0) { r[1] = 0xA7; q.Enqueue(r); return; } int c = m[1]; bool set = m[2] == 1;
                 if (c == 0xB1) { if (set) { if (!s.Deaf) { int o = 5 + m[4] * 4; s.Stage = m[4]; s.Dpi = m[o] | m[o + 1] << 8; s.DpiY = m[o + 2] | m[o + 3] << 8; for (int i = 0; i < m[3]; i++) s.Others[i] = m[5 + i * 4] | m[6 + i * 4] << 8; } } else { r[3] = 3; r[4] = (byte)s.Stage; for (int i = 0; i < 3; i++) { int x = i == s.Stage ? s.Dpi : s.Others[i], y = i == s.Stage ? s.DpiY : x; r[5 + i * 4] = (byte)x; r[6 + i * 4] = (byte)(x >> 8); r[7 + i * 4] = (byte)y; r[8 + i * 4] = (byte)(y >> 8); } } }
-                else if (c == 0xB2) { if (set) s.Rate = m[3] | m[4] << 8; else { r[3] = (byte)s.Rate; r[4] = (byte)(s.Rate >> 8); } } else if (c == 0xB4) { r[2] = (byte)s.Cell; r[7] = (byte)s.Plug; } else if (c == 0xB3) { if (set) s.Lod = m[3] - 1; else r[3] = (byte)(s.Lod + 1); } else if (c >= 0xB5 && c <= 0xB7) { if (s.NoSwitches) r[1] = 0xA6; else if (set) s.Flags[c - 0xB5] = m[3] == 1; else r[3] = (byte)(s.Flags[c - 0xB5] ? 1 : 0); } else if (c != 0xC3) r[1] = 0xA6; q.Enqueue(r);
+                else if (c == 0xB2) { if (set) s.Rate = m[3] | m[4] << 8; else { r[3] = (byte)s.Rate; r[4] = (byte)(s.Rate >> 8); } } else if (c == 0xB4) { r[2] = (byte)s.Cell; r[7] = (byte)s.Plug; } else if (c == 0xB3) { if (set) s.Lod = m[3] - 1; else r[3] = (byte)(s.Lod + 1); } else if (c >= 0xB5 && c <= 0xB7) { if (s.NoSwitches) r[1] = 0xA6; else if (set) s.Flags[c - 0xB5] = m[3] == 1; else r[3] = (byte)(s.Flags[c - 0xB5] ? 1 : 0); } else if (c == 0xC4 && s.Turbo >= 0) { if (set) s.Turbo = m[3]; else r[3] = (byte)s.Turbo; } else if (c == 0xB8) { if (set) s.Angle = (sbyte)m[3]; else r[3] = (byte)s.Angle; } else if (c == 0xC2) { if (set) s.Sleep = BitConverter.ToInt32(m, 3) / 1000; else BitConverter.GetBytes(s.Sleep * 1000).CopyTo(r, 3); } else if (c != 0xC3) r[1] = 0xA6; q.Enqueue(r);
             }
         }
     }
