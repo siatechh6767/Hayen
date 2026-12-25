@@ -25,7 +25,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 [Releases](../../releases)에서 `Hayen.exe`를 받아 실행하세요. Windows 10과 11에서 동작하도록 만들었습니다(테스트는 Windows 11에서만 했습니다).
 
-새 버전은 받은 `Hayen.exe`를 쓰던 파일 위에 덮어쓰면 됩니다. 설정에 "업데이트 확인" 버튼이 있으면 새 버전이 나왔는지 앱에서 확인할 수 있습니다. 설정과 프로필은 그대로 남습니다.
+설정에서 "업데이트 확인"을 누르면 새 버전이 있는지 보고, 바로 받아 설치한 뒤 앱을 다시 시작합니다(0.26부터). 이 저장소의 릴리스에서만 받고, GitHub이 알려 주는 SHA-256과 버전이 맞을 때만 바꿉니다. 직접 받은 `Hayen.exe`를 쓰던 파일에 덮어써도 됩니다. 설정과 프로필은 그대로 남습니다.
 
 서명하지 않은 프로그램이라 Windows가 "PC를 보호했습니다"라고 경고할 수 있습니다. 걱정되면 소스를 확인하고 [직접 빌드](#직접-빌드)해서 쓸 수 있습니다.
 
@@ -77,7 +77,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 - 광고, 분석, 로그 전송이 없습니다.
 - 처음 보는 VIA 키보드를 연결했을 때만 `usevia.app`에 접속해 제품 ID에 맞는 배열을 받습니다. VIA 목록에 없는 Keychron 키보드는 `launcher.keychron.com`에서 받습니다. 설정의 "키보드 정보 온라인 확인"에서 끌 수 있습니다.
-- "업데이트 확인" 버튼을 누를 때만 GitHub에 접속해 새 버전을 확인합니다.
+- "업데이트 확인" 버튼을 누를 때만 GitHub에 접속해 새 버전을 확인하고, 설치에 동의하면 받습니다.
 - 설정과 프로필은 `%LOCALAPPDATA%\Hayen`에만 저장됩니다. 지우려면 exe와 이 폴더를 삭제하세요.
 
 ### 직접 빌드
@@ -112,7 +112,7 @@ The app is available in Korean, English, Japanese, Simplified Chinese, Spanish, 
 
 Get `Hayen.exe` from [Releases](../../releases). It is built for Windows 10 and 11, and has been tested on Windows 11 only.
 
-To update, replace your `Hayen.exe` with the new one. If Settings shows "Check for Updates", it tells you when there is a new version. Settings and profiles are kept.
+To update, press "Check for Updates" in Settings: Hayen downloads the new version, installs it and restarts (since 0.26). It takes files only from the releases of this repository, and only if the SHA-256 stated by GitHub and the version match. You can also replace your `Hayen.exe` by hand. Settings and profiles are kept.
 
 The exe is not signed, so Windows may show "Windows protected your PC". You can read the source and [build it yourself](#build).
 
@@ -164,7 +164,7 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 - No ads, analytics or log uploads.
 - The app contacts `usevia.app` only when an unknown VIA keyboard is connected, to get the layout for its product ID. For Keychron keyboards missing from VIA's list it asks `launcher.keychron.com`. Turn this off in Settings under "Look Up Keyboards Online".
-- The app contacts GitHub for a new version only when you press "Check for Updates".
+- The app contacts GitHub only when you press "Check for Updates", and downloads the new version only if you agree.
 - Settings and profiles stay in `%LOCALAPPDATA%\Hayen`. To remove the app, delete the exe and that folder.
 
 ### Build

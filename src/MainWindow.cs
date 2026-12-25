@@ -160,7 +160,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.25.1", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.26", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -383,7 +383,9 @@ namespace Hayen
             try
             {
                 var v = await System.Threading.Tasks.Task.Run(() => Hayen.Update.Look()); if (v == null) { core.Note("최신 버전을 사용하고 있습니다."); return; }
-                core.Note(L.M("새 버전 {0}이 있습니다.", Hayen.Update.Name(v))); if (await Ask("업데이트", L.F("새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 다운로드 페이지에서 Hayen.exe를 받아 쓰던 파일에 덮어쓰세요. 설정은 그대로 남습니다.", Hayen.Update.Name(v), Hayen.Update.Name(Hayen.Update.Current)), "페이지 열기")) Web(Hayen.Update.Page);
+                core.Note(L.M("새 버전 {0}이 있습니다.", Hayen.Update.Name(v.Version))); if (!await Ask("업데이트", L.F("새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 받아서 설치하고 앱을 다시 시작할까요? 설정은 그대로 남습니다.", Hayen.Update.Name(v.Version), Hayen.Update.Name(Hayen.Update.Current)), "업데이트")) return;
+                core.Note("새 버전을 받는 중입니다."); string exe = System.Reflection.Assembly.GetExecutingAssembly().Location, why = null; try { await System.Threading.Tasks.Task.Run(() => v.Install(exe)); } catch (Exception e) { why = e.Message; }
+                if (why == null) { System.Diagnostics.Process.Start(exe, demo ? "--demo" : ""); Close(); } else { core.Note(L.M("업데이트하지 못했습니다: {0}", why), true); if (await Ask("업데이트", "자동으로 업데이트하지 못했습니다. 다운로드 페이지에서 직접 받을까요?", "페이지 열기")) Web(Hayen.Update.Page); }
             }
             catch (Exception e) { core.Note(L.M("새 버전을 확인하지 못했습니다: {0}", e.Message), true); }
             finally { b.IsEnabled = true; }
@@ -487,6 +489,7 @@ namespace Hayen
         [STAThread]
         public static void Main(string[] args)
         {
+            Hayen.Update.Tidy(System.Reflection.Assembly.GetExecutingAssembly().Location);
             foreach (var a in args) { if (a.StartsWith("--bench=")) Bench.File = a.Substring(8); if (a.StartsWith("--off=")) foreach (var x in a.Substring(6).Split(',')) Bench.Off.Add(x); }
             string kind = args.FirstOrDefault(a => a.StartsWith("--demo")); bool demo = kind != null; var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException += (s, e) => { MessageBox.Show(e.Exception.Message, "Hayen error"); e.Handled = true; };

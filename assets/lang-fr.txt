@@ -299,10 +299,14 @@ Razer 마우스와 통신할 수 없습니다. Razer Synapse를 종료한 뒤 �
 최신 버전을 사용하고 있습니다.	Vous avez la dernière version.
 업데이트 정보를 확인할 수 없습니다.	La mise à jour n’a pas pu être vérifiée.
 새 버전 {0}이 있습니다.	La version {0} est disponible.
-새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 다운로드 페이지에서 Hayen.exe를 받아 쓰던 파일에 덮어쓰세요. 설정은 그대로 남습니다.	La version {0} est disponible. Vous avez la {1}. Téléchargez Hayen.exe depuis la page et remplacez votre fichier. Vos réglages sont conservés.
 페이지 열기	Ouvrir la page
 새 버전을 확인하지 못했습니다: {0}	Impossible de rechercher une nouvelle version : {0}
 배터리 {0}%	Batterie {0} %
 배터리 {0}% · 충전 중	Batterie {0} % · en charge
 이 키보드에는 지정할 수 없는 키입니다.	Cette touche ne peut pas être attribuée sur ce clavier.
 {0}% · 충전 중	{0}% · En charge
+새 버전 {0}이 있습니다. 지금 버전은 {1}입니다. 받아서 설치하고 앱을 다시 시작할까요? 설정은 그대로 남습니다.	La version {0} est disponible. Vous avez la {1}. La télécharger, l'installer et redémarrer l'application ? Vos réglages sont conservés.
+새 버전을 받는 중입니다.	Téléchargement de la nouvelle version.
+업데이트하지 못했습니다: {0}	Mise à jour impossible : {0}
+자동으로 업데이트하지 못했습니다. 다운로드 페이지에서 직접 받을까요?	La mise à jour automatique a échoué. La télécharger depuis la page de téléchargement ?
+업데이트 파일을 확인할 수 없습니다.	Le fichier de mise à jour n'a pas pu être vérifié.
