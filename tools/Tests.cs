@@ -86,7 +86,7 @@ static class Tests{
   b.Extra.Add(new Device{Path="nn",Name="NoName Mouse",Vendor=0x9999,Product=1,Page=1,Usage=2});c.Poll().Wait();Ok("unknown brand listed too",c.Items.Count==3&&c.Items[2].Name=="NoName Mouse");
   c.Use(c.Items[1]).Wait();var ld=c.Draft;ld.DPI=1200;c.Edit(ld);b.Keyboard=true;c.Poll().Wait();Ok("plugging another device keeps unsaved edits",c.IsLogi&&c.Draft.DPI==1200&&c.Dirty&&c.Items.Count==4);
   b.Logi=null;c.Poll().Wait();Ok("unplug: card gone, page falls back",c.Items.Count==3&&!c.IsLogi&&c.Ms!=null&&((string)c.Status).Contains("해제"));
-  Ok("normal start without --demo",Demo.Simulated(null)!=null);Ok("demo start",Demo.Simulated("--demo")!=null&&Demo.Simulated("--demo=SimPulsar").Fake!=null);
+  Ok("normal start without --demo",Demo.Simulated(null)!=null);Ok("demo start",Demo.Simulated("--demo")!=null&&Demo.Simulated("--demo=SimPulsar").Fake!=null);Ok("demo Superstrike has analog buttons",Demo.Simulated("--demo=strike").Logi.Hits);
   BoardTests.Run(Ok,dir);AtkTests.Run(Ok,dir);MakerTests.Run(Ok,dir);HallTests.Run(Ok,dir);UpdateTests.Run(Ok,dir);PowerTests.Run(Ok,dir);ExtraTests.Run(Ok,dir);LogiExtraTests.Run(Ok,dir);AutoStartTests.Run(Ok,dir);ShapeTests.Run(Ok,dir);
   // Read-only: enumerating must match v0.3's diagnostics page. No device is opened for writing.
   var real=new HidBus().List();Console.WriteLine("real HID interfaces: "+real.Count+", supported: "+real.Count(x=>x.IsMouse||x.IsKeyboard));Ok("enumerate real HID",real.Count>0);

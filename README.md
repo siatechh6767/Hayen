@@ -60,8 +60,8 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ### 알아두세요
 
-- **테마 (0.35):** 설정의 "테마" 탭에서 어두운 테마 10개와 밝은 테마 3개 중에 고릅니다. 다크와 라이트에 쓸 테마를 따로 기억하므로, 화면 모드를 "시스템"으로 두면 Windows 설정에 맞춰 바뀝니다. 마우스 그림의 휠과 사이드 버튼, 키보드 그림의 Esc와 Enter도 테마 색으로 바뀝니다(실제 기기의 색이나 조명은 바뀌지 않습니다).
-- **기기 그림 (0.35):** 키보드는 읽어 온 배열대로 그리고, 배열을 읽을 수 없으면 이름으로 크기를 짐작합니다. 마우스는 모델 이름을 보고 일반, 벌집 타공, 뼈대형 타공(WLmouse), 핑거팁, 인체공학 모양 중에서 고릅니다. 실제 제품 사진이 아니라 구분을 돕는 그림이며, 모양을 확인하지 못한 모델은 일반 모양으로 나옵니다.
+- **테마 (0.36):** 설정의 "테마" 탭에서 어두운 테마 10개와 밝은 테마 3개 중에 고릅니다. 다크와 라이트에 쓸 테마를 따로 기억하므로, 화면 모드를 "시스템"으로 두면 Windows 설정에 맞춰 바뀝니다. 마우스 그림의 휠과 사이드 버튼, 키보드 그림의 Esc와 Enter도 테마 색으로 바뀝니다(실제 기기의 색이나 조명은 바뀌지 않습니다).
+- **기기 그림 (0.36):** 키보드는 읽어 온 배열대로 그리고, 배열을 읽을 수 없으면 이름으로 크기를 짐작합니다. 마우스는 모델 이름을 보고 일반, 벌집 타공, 뼈대형 타공(WLmouse), 핑거팁, 인체공학 모양 중에서 고릅니다. 실제 제품 사진이 아니라 구분을 돕는 그림이며, 모양을 확인하지 못한 모델은 일반 모양으로 나옵니다.
 - **백그라운드 실행 (0.28):** 설정의 "일반" 탭에서 "백그라운드에서 계속 실행"을 켜면 창을 닫아도 작업 표시줄 오른쪽 아이콘으로 남습니다. 아이콘을 누르면 창이 열리고, 마우스 오른쪽 버튼으로 종료합니다. 배터리를 알려 주는 마우스는 아이콘에 잔량도 나옵니다. 창이 없을 때는 장치를 30초마다만 확인합니다.
 - **Windows 시작 시 자동 실행 (0.28):** 켜면 로그인할 때 창 없이 아이콘으로 시작합니다. 현재 사용자의 Windows 시작 프로그램 목록에 Hayen 한 줄만 추가하고, 끄면 지웁니다. 두 기능 모두 처음에는 꺼져 있습니다. `Hayen.exe`를 지우기 전에는 이 기능을 먼저 꺼 주세요.
 - **고급 설정 (0.27):** 마우스 화면의 "고급"에서 센서 성능 모드, 슬램 클릭 방지, 디바운스, 절전 시간, 센서 각도 등을 바꿉니다. 마우스가 알려 준 항목만 나오며, 실물에서 읽기를 확인한 것은 Ninjutso Ten Air뿐입니다. [모델별 목록](docs/MICE.md#고급-설정--advanced-settings)
@@ -154,8 +154,8 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 ### Good to know
 
-- **Themes (0.35):** Settings → Theme has ten dark and three light themes. One is remembered for dark mode and one for light mode, so with the mode set to System they follow Windows. In the pictures, the mouse wheel and side buttons and the Esc and Enter keys take the theme colour; the real devices and their lighting are not changed.
-- **Device pictures (0.35):** a keyboard is drawn with the layout read from it, or with a usual one guessed from its name. A mouse is drawn solid, honeycomb, open-frame (WLmouse), fingertip or ergonomic, going by its model name. These are drawings to tell devices apart, not product photos, and a model whose build is not known gets the usual shape.
+- **Themes (0.36):** Settings → Theme has ten dark and three light themes. One is remembered for dark mode and one for light mode, so with the mode set to System they follow Windows. In the pictures, the mouse wheel and side buttons and the Esc and Enter keys take the theme colour; the real devices and their lighting are not changed.
+- **Device pictures (0.36):** a keyboard is drawn with the layout read from it, or with a usual one guessed from its name. A mouse is drawn solid, honeycomb, open-frame (WLmouse), fingertip or ergonomic, going by its model name. These are drawings to tell devices apart, not product photos, and a model whose build is not known gets the usual shape.
 - **Running in the background (0.28):** with "Keep Running in Background" on under Settings → General, closing the window leaves an icon at the right of the taskbar. Click it to open the window, right-click to quit. For a mouse that reports its battery, the icon shows the level. Without a window, devices are only checked every 30 seconds.
 - **Start with Windows (0.28):** Hayen starts as an icon, without a window, when you sign in. This adds one Hayen entry to the current user's Windows startup list, and turning it off removes it. Both are off at first. Turn this off before you delete `Hayen.exe`.
 - **Advanced settings (0.27):** "Advanced" on the mouse page has sensor mode, slam click filter, debounce, sleep time, sensor angle and more. Only what the mouse reports is shown; reading has been checked on a real Ninjutso Ten Air only. [By model](docs/MICE.md#고급-설정--advanced-settings)

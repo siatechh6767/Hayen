@@ -212,7 +212,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.35", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.36", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -278,13 +278,15 @@ namespace Hayen
             Ui.Swap(title, t[0]); Ui.Swap(sub, t[1]);
             if (id == "mouse") { Ui.Swap(title, info.Name); Ui.Swap(sub, info.Sub); }
             if (id == "keyboard") Cascade();
+            if (id == "mouse" && !Motion.Instant) { stirred = false; since = Environment.TickCount; rest = Mouse.GetPosition(this); wish = null; if (from != null && (deep || film != null)) Side(false); }
             if (start.HasValue && id == "mouse") Fly(from, start.Value, hero);
             Refresh();
         }
         /// <summary>Carries the product photo from its card into the next page.</summary>
         void Fly(Image src, Rect a, Image dst)
         {
-            pages.UpdateLayout(); dst.Opacity = 0; var o = (Visual)dst.Parent; var b = Fitted(dst);
+            pages.UpdateLayout(); dst.BeginAnimation(OpacityProperty, null); dst.Opacity = 0; // a film shown earlier may still hold it
+            var b = Fitted(dst);
             var im = new Image { Source = src.Source, Width = b.Width, Height = b.Height, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); var x = Motion.Rig(im, 0, 0); flight.Children.Add(im); a = Fitted(src, a);
             Canvas.SetLeft(im, b.X); Canvas.SetTop(im, b.Y);
             Motion.To(x.T, TranslateTransform.XProperty, 0, .72, Motion.Soft, 0, a.X - b.X); Motion.To(x.T, TranslateTransform.YProperty, 0, .72, Motion.Soft, 0, a.Y - b.Y);
@@ -373,11 +375,14 @@ namespace Hayen
             Func<int, int, double> of = (i, n) => n < 2 ? .5 : Math.Max(0, i) / (double)(n - 1); var e = info.Extras.FirstOrDefault(x => x.Key == k); if (e != null) return of(Array.IndexOf(e.Values, p.Ask(k, 0)), e.Values.Length);
             return k == "lod" ? of(p.LOD, info.Lods == null ? 1 : info.Lods.Length) : k == "hz" ? of(Array.IndexOf(Rates, p.Polling), Rates.Length) : k == "dpi" ? Math.Log(Math.Max(1.0, p.DPI / 200.0)) / Math.Log(60) : k == "motion" ? (p.Motion ? 1 : 0) : k == "click" ? (p.Hyper ? 0 : .6) : k == "ripple" ? (p.Hyper ? 1 : 0) : p.Snap ? 1 : 0;
         }
+        string wish; Point rest; int since; bool stirred;
+        /// <summary>A page that opens under a resting pointer must not play a film at once: that would hide the mouse just as it arrives.</summary>
+        bool Stirred() { if (!stirred && Environment.TickCount - since > 800) { var v = Mouse.GetPosition(this) - rest; stirred = v.Length > 8; } return stirred; }
         /// <summary>Pointing at a setting, or reaching it with the keyboard, plays its film.</summary>
         T Tells<T>(T e, string k) where T : FrameworkElement
         {
-            if (!Scene.Has(k)) return e; var box = e as Panel; if (box != null && box.Background == null) box.Background = Brushes.Transparent; Action go = () => { hush++; Play(k); }, end = () => { int mine = ++hush; After(1.1, () => { if (mine == hush && film != null) Play(deep ? film : null); }); };
-            e.MouseEnter += (s, a) => go(); e.MouseLeave += (s, a) => end(); e.GotKeyboardFocus += (s, a) => go(); return e;
+            if (!Scene.Has(k)) return e; var box = e as Panel; if (box != null && box.Background == null) box.Background = Brushes.Transparent; Action go = () => { hush++; Play(k); }, over = () => { if (film == k) { hush++; return; } if (wish == k || !Stirred()) return; wish = k; int mine = ++hush; After(film == null ? .25 : .08, () => { if (mine != hush) return; wish = null; if (e.IsMouseOver && here == "mouse") Play(k); }); }, end = () => { wish = null; int mine = ++hush; After(1.1, () => { if (mine == hush && film != null) Play(deep ? film : null); }); };
+            e.MouseEnter += (s, a) => over(); e.PreviewMouseMove += (s, a) => over(); e.MouseLeave += (s, a) => end(); e.GotKeyboardFocus += (s, a) => go(); return e;
         }
         /// <summary>The settings only some mice have, grouped, one row each.</summary>
         FrameworkElement BuildExtras()

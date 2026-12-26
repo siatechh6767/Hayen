@@ -48,7 +48,7 @@ namespace Hayen
         byte[] Ask(byte feature, int fn, params byte[] args) { return Raw(index, feature, fn, 700, args); }
         byte Find(int id) { return Ask(0, 0, (byte)(id >> 8), (byte)id)[0]; }
         /// <summary>A feature the mouse can do without: 0 when it has none, -1 when it did not say.</summary>
-        int Maybe(int id) { try { return Find(id); } catch { return -1; } }
+        int Maybe(int id) { for (int i = 0; ; i++) try { return Find(id); } catch { if (i == 1) return -1; } } // asked twice: one lost answer must not hide a setting
         static int U16(byte[] b, int o) { return b[o] << 8 | b[o + 1]; }
 
         public void Prepare()
