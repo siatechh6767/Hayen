@@ -44,7 +44,7 @@ namespace Hayen
             host.Add(shadow, stage, rim); Frame(false);
             stage.SizeChanged += (s, e) => { Shape(tile, 0); Cover(); };
             Backdrop.Init(stage);
-            Build(); if (!Motion.Reduced && Bench.File == null) { splash = new Splash(); stage.Children.Add(splash); KeyList(); tile = true; }
+            Build(); if (!Motion.Reduced && Bench.File == null) { splash = new Splash(); host.Children.Add(splash); KeyList(); tile = true; Veil(0, 0); }
 
             stage.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2) { if (e.GetPosition(stage).Y < 80) Zoom(); return; } if (e.ButtonState == MouseButtonState.Pressed && WindowState == WindowState.Normal) try { DragMove(); } catch (InvalidOperationException) { } };
             stage.MouseMove += (s, e) => { if (asking) return; var p = e.GetPosition(stage); Backdrop.Look(p.X / stage.ActualWidth * 2 - 1, p.Y / stage.ActualHeight * 2 - 1); };
@@ -68,13 +68,15 @@ namespace Hayen
             if (splash != null)
             {
                 await Task.Delay(TimeSpan.FromSeconds(Splash.Least)); await Task.WhenAny(scan, Task.Delay(2600)); bool found = scan.IsCompleted; if (found) shelve();
-                splash.Leave(stage, () => logo, () => { Shape(false, .8); double d = .16; foreach (var p in parts["home"]) { Motion.Rise(p, d, 34); d += .06; } }, () => { stage.Children.Remove(splash); splash = null; });
+                splash.Leave(host, () => logo, () => { Veil(1, .28); Shape(false, .8); double d = .16; foreach (var p in parts["home"]) { Motion.Rise(p, d, 34); d += .06; } }, () => { host.Children.Remove(splash); splash = null; });
                 if (found) return;
             }
             await scan; shelve();
         }
         bool tile;
-        /// <summary>The window is either whole or a small tile in the middle, which only holds the mark. Everything seen of it (glass, rim, shadow) goes from one to the other together.</summary>
+        /// <summary>Hides or shows the window itself, leaving only the mark in front of it.</summary>
+        void Veil(double to, double sec, double delay = 0) { foreach (var e in new UIElement[] { stage, rim, shadow }) { if (sec == 0) { e.BeginAnimation(OpacityProperty, null); e.Opacity = to; } else Motion.To(e, OpacityProperty, to, sec, null, delay); } }
+        /// <summary>The window is either whole or a small shape in the middle, as large as the mark. Everything seen of it (glass, rim, shadow) goes from one to the other together.</summary>
         void Shape(bool small, double sec, double delay = 0)
         {
             tile = small; bool max = WindowState == WindowState.Maximized; double w = stage.ActualWidth, h = stage.ActualHeight, tw = Math.Min(w, Splash.W), th = Math.Min(h, Splash.H), edge = max ? 0 : Edge, round = max && !small ? 0 : Corner;
@@ -126,10 +128,10 @@ namespace Hayen
         void Bye(Action then)
         {
             if (splash != null || Motion.Reduced) { Motion.To(host, OpacityProperty, 0, .2); After(.21, then); return; }
-            going = true; splash = new Splash(); stage.Children.Add(splash); splash.Farewell(stage, logo); Shape(true, Splash.Shrink, .04); Motion.To(host, OpacityProperty, 0, .2, null, Splash.Out - .22); Motion.Scale(host, .95, .3, Motion.Glide, Splash.Out - .3); After(Splash.Out, then);
+            going = true; splash = new Splash(); host.Children.Add(splash); splash.Farewell(host, logo); Shape(true, Splash.Shrink, .04); Veil(0, .26, .36); Motion.To(frosted, OpacityProperty, 0, .24, Motion.Glide); After(Splash.Out, then);
         }
         /// <summary>Puts the app back as it was before Bye, for the next time it is opened.</summary>
-        void Back() { if (!going) return; going = false; stage.Children.Remove(splash); splash = null; logo.Opacity = 1; }
+        void Back() { if (!going) return; going = false; host.Children.Remove(splash); splash = null; logo.Opacity = 1; Veil(1, 0); frosted.BeginAnimation(OpacityProperty, null); frosted.Opacity = 1; }
         public void Quit() { leaving = true; Close(); }
         public void SignOut() { ending = true; }
         public static void After(double sec, Action a) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(sec) }; t.Tick += (s, e) => { t.Stop(); a(); }; t.Start(); }
@@ -210,7 +212,7 @@ namespace Hayen
             navThumb = new Border { Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.S(Theme.Solid), VerticalAlignment = VerticalAlignment.Top, Opacity = 0 }; Motion.Rig(navThumb); navBox.Children.Add(navThumb);
             var list = new StackPanel(); navBox.Children.Add(list);
             NavItem(list, "home", "\uE80F", "내 장비"); NavItem(list, "keyboard", "\uE765", "키보드"); NavItem(list, "mouse", "\uE962", "마우스"); NavItem(list, "settings", "\uE713", "설정");
-            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.28", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
+            sideIn.Children.Add(Ui.Col(Links(), Ui.Text("Version 0.35", 12.5, .8, FontWeights.SemiBold), Ui.Text(demo ? "데모 · 실제 장치 아님" : "Windows", 12, .55).At(0, 3)).At(8).Cell(0, 3));
 
             var main = Ui.Rows("Auto", "*", "Auto").At(4, 18, 20, 14).Cell(1); content.Children.Add(main);
             var head = Ui.Cols("*", "Auto", "Auto").At(4, 8, 0, 16); main.Children.Add(head);
@@ -276,7 +278,7 @@ namespace Hayen
             Ui.Swap(title, t[0]); Ui.Swap(sub, t[1]);
             if (id == "mouse") { Ui.Swap(title, info.Name); Ui.Swap(sub, info.Sub); }
             if (id == "keyboard") Cascade();
-            if (start.HasValue && id == "mouse" && info.Photo) Fly(from, start.Value, hero);
+            if (start.HasValue && id == "mouse") Fly(from, start.Value, hero);
             Refresh();
         }
         /// <summary>Carries the product photo from its card into the next page.</summary>
@@ -321,12 +323,11 @@ namespace Hayen
             parts["home"] = cards.Select(c => (FrameworkElement)c.Box).ToArray(); bool none = n == 0 && greeted; if (none) parts["home"] = new FrameworkElement[] { nothing }; if (none && nothing.Visibility != Visibility.Visible && !Motion.Instant) Motion.Rise(nothing, .05, 24); nothing.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         }
         bool greeted;
-        static string Look(Item x) { return x.Key + (x.View ? "v" : x.Ready ? "r" : x.Asleep ? "z" : "-") + x.Url + x.Art + (x.Def == null ? "" : x.Def.Keys.Count.ToString()); }
+        static string Look(Item x) { return x.Key + (x.View ? "v" : x.Ready ? "r" : x.Asleep ? "z" : "-") + x.Url + x.Name + (x.Def == null ? "" : x.Def.Keys.Count.ToString()); }
         Card MakeCard(Item it, bool small)
         {
             var c = new Card { Item = it, Look = Look(it) }; var g = c.Box = new Glass(small ? 24 : 28, .045, .6, 30, true); double pad = small ? 16 : 22; var r = Ui.Rows("*", "Auto", "Auto", "Auto").At(pad, pad, pad, pad); g.Children.Add(r); var space = small ? new Thickness(6, 2, 6, 10) : new Thickness(10, 14, 10, 24);
-            if (it.Art != null) { c.Photo = new Image { Source = Res.Image(it.Art), Stretch = Stretch.Uniform, MaxWidth = small ? 180 : 264, MaxHeight = small ? 100 : 172, Margin = space }; RenderOptions.SetBitmapScalingMode(c.Photo, BitmapScalingMode.HighQuality); c.Art = c.Photo; }
-            else c.Art = new Viewbox { Stretch = Stretch.Uniform, MaxWidth = small ? 134 : 222, MaxHeight = small ? 66 : 122, Margin = space, Child = it.Def != null ? (UIElement)Miniature(it.Def) : Ui.Icon(it.Keyboard ? "\uE765" : "\uE962", 78, .9) };
+            { c.Photo = new Image { Source = Portrait.Of(it), Stretch = Stretch.Uniform, MaxWidth = it.Keyboard ? small ? 214 : 330 : 264, MaxHeight = small ? 104 : 190, Margin = space }; RenderOptions.SetBitmapScalingMode(c.Photo, BitmapScalingMode.HighQuality); c.Art = c.Photo; }
             Motion.Rig(c.Art); r.Children.Add(c.Art); if (!it.Ready) c.Art.Opacity = .55;
             g.MouseEnter += (s, e) => { Motion.Scale(c.Art, 1.045, .7, Motion.Soft); Motion.To(Motion.Rig(c.Art).T, TranslateTransform.YProperty, -7, .7, Motion.Soft); };
             g.MouseLeave += (s, e) => { Motion.Scale(c.Art, 1, .7, Motion.Soft); Motion.To(Motion.Rig(c.Art).T, TranslateTransform.YProperty, 0, .7, Motion.Soft); };
@@ -402,14 +403,14 @@ namespace Hayen
         void Turn(bool d) { if (d == deep) return; Side(d); double at = 0; foreach (var e in deep ? new[] { more2 } : plain) { Motion.Rise(e, at, d ? 22 : -22); at += .05; } }
         void BuildMouse()
         {
-            info = core.Info; pageKind = info.Kind; Preset = info.Presets; Rates = info.Rates;
+            info = core.Info; pageKind = info.Kind + info.Name; Preset = info.Presets; Rates = info.Rates;
             var g = Ui.Rows("*", "14", "Auto"); page["mouse"] = g; var top = Ui.Cols("250", "14", "*"); g.Children.Add(top);
             var a = new Glass(28, .045, .55, 30, true); var ar = Ui.Rows("*", "Auto", "Auto", "Auto").At(20, 20, 20, 20); a.Children.Add(ar);
-            hero = new Image { Source = Res.Image("mouse.png"), Stretch = Stretch.Uniform, MaxHeight = 218, Margin = new Thickness(0, 4, 0, 18) }; RenderOptions.SetBitmapScalingMode(hero, BitmapScalingMode.HighQuality); ar.Children.Add(hero); if (!info.Photo) { hero.Visibility = Visibility.Collapsed; ar.Children.Add(Ui.Icon("\uE962", 104, .9)); }
+            hero = new Image { Source = Portrait.Mouse(info.Name), Stretch = Stretch.Uniform, MaxHeight = 218, Margin = new Thickness(0, 4, 0, 18) }; RenderOptions.SetBitmapScalingMode(hero, BitmapScalingMode.HighQuality); ar.Children.Add(hero);
             msState = Ui.Text("", 13, .75); msState.TextWrapping = TextWrapping.Wrap; msState.TextAlignment = TextAlignment.Center; msState.HorizontalAlignment = HorizontalAlignment.Center; cell = new Gauge(13, true) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) }; ar.Children.Add(cell.Cell(0, 1)); ar.Children.Add(msState.At(0, 0, 0, 14).Cell(0, 2));
             reread = new Pill("현재 값 다시 읽기", async () => await core.ReadMouse(), false, 42, "\uE72C"); ar.Children.Add(reread.Cell(0, 3));
             sides = null; more2 = null; extras.Clear(); if (info.Extras.Length > 0) { sides = new Segments("마우스", new[] { "기본", "고급" }, i => Turn(i == 1)) { VerticalAlignment = VerticalAlignment.Top }; ar.Children.Add(sides); hero.Margin = new Thickness(0, 54, 0, 18); }
-            heroArt = info.Photo ? hero : (FrameworkElement)ar.Children.OfType<TextBlock>().First(); heroFull = heroArt.Opacity; idle = film = null; scene = new Scene { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, info.Extras.Length > 0 ? 46 : 0, 0, 62) }; Motion.Rig(scene); Motion.Rig(heroArt); toldName = Ui.Text("", 13.5, 1, FontWeights.SemiBold); toldWhat = Ui.Text("", 12, .65); foreach (var x in new[] { toldName, toldWhat }) { x.TextAlignment = TextAlignment.Center; x.HorizontalAlignment = HorizontalAlignment.Center; x.TextWrapping = TextWrapping.Wrap; } toldWhat.Margin = new Thickness(0, 3, 0, 0); told = Ui.Col(toldName, toldWhat); told.VerticalAlignment = VerticalAlignment.Bottom; told.Opacity = 0; told.IsHitTestVisible = false; told.Margin = new Thickness(0, 0, 0, 12); ar.Children.Add(scene); ar.Children.Add(told);
+            heroArt = hero; heroFull = heroArt.Opacity; idle = film = null; scene = new Scene { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, info.Extras.Length > 0 ? 46 : 0, 0, 62) }; Motion.Rig(scene); Motion.Rig(heroArt); toldName = Ui.Text("", 13.5, 1, FontWeights.SemiBold); toldWhat = Ui.Text("", 12, .65); foreach (var x in new[] { toldName, toldWhat }) { x.TextAlignment = TextAlignment.Center; x.HorizontalAlignment = HorizontalAlignment.Center; x.TextWrapping = TextWrapping.Wrap; } toldWhat.Margin = new Thickness(0, 3, 0, 0); told = Ui.Col(toldName, toldWhat); told.VerticalAlignment = VerticalAlignment.Bottom; told.Opacity = 0; told.IsHitTestVisible = false; told.Margin = new Thickness(0, 0, 0, 12); ar.Children.Add(scene); ar.Children.Add(told);
             var right = Ui.Rows("Auto", "14", "*", "14", "Auto").Cell(2); top.Add(a, right);
 
             var b = new Glass(28, .045, .55, 30, true); var br = Ui.Rows("Auto", "Auto", "Auto").At(26, 16, 26, 22); b.Children.Add(br);
@@ -456,24 +457,30 @@ namespace Hayen
         }
 
         // ---- settings ----
-        readonly List<Tap> settingTaps = new List<Tap>(); Segments mode, blur, animation; Pill language; Toggle auto, online, stay, boot;
+        readonly List<Tap> settingTaps = new List<Tap>(); Segments mode, blur, animation; Toggle auto, online, stay, boot; Segments settingBar; readonly List<FrameworkElement> panes = new List<FrameworkElement>(); int pane; // the open tab is kept while the interface is rebuilt
         void BuildSettings()
         {
-            var g = Ui.Rows("Auto", "14", "Auto", "14", "Auto"); page["settings"] = g; var now = Settings.Now;
-            language = new Pill(Settings.Now.Language == 0 ? L.T("시스템") + " · " + L.Name : L.Name, Languages, false, 38, "\uE774");
+            var g = Ui.Rows("Auto", "14", "Auto"); page["settings"] = g; var now = Settings.Now;
             mode = new Segments("화면 모드", new[] { "다크", "라이트", "시스템" }, i => Change(() => Settings.Now.Mode = i, true));
             blur = new Segments("배경", new[] { "한 가지 색", "은은하게", "물결" }, i => Change(() => Settings.Now.Blur = i, true));
             animation = new Segments("애니메이션", new[] { "부드럽게", "줄이기" }, i => Change(() => Settings.Now.Calm = i == 1, false));
             auto = new Toggle("장치 자동 검색", () => Change(() => Settings.Now.AutoScan = !Settings.Now.AutoScan, false)); ShowSettings();
-            var folder = new Pill("프로필 폴더", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(core.Folder) { UseShellExecute = true }); } catch (Exception) { core.Note("폴더를 열 수 없습니다.", true); } }, false, 42, "\uE838").At(10);
-            var a = Group(Line("언어", "앱에 표시되는 언어", language), Line("화면 모드", "다크, 라이트 또는 Windows 설정 따르기", mode), Line("배경", "유리 뒤에 보이는 배경", blur), Line("애니메이션", "움직임이 불편하면 줄일 수 있습니다", animation));
+            var folder = new Pill("프로필 폴더", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(core.Folder) { UseShellExecute = true }); } catch (Exception) { core.Note("폴더를 열 수 없습니다.", true); } }, false, 38, "\uE838");
+            var look = Group(Line("화면 모드", "다크, 라이트 또는 Windows 설정 따르기", mode), Line("배경", "유리 뒤에 보이는 배경", blur), Line("애니메이션", "움직임이 불편하면 줄일 수 있습니다", animation));
             online = new Toggle("키보드 정보 온라인 확인", () => Change(() => Settings.Now.Online = !Settings.Now.Online, false)); online.Set(now.Online);
             stay = new Toggle("백그라운드에서 계속 실행", () => Change(() => Settings.Now.Tray = !Settings.Now.Tray, false)); boot = new Toggle("Windows 시작 시 자동 실행", () => { if (!AutoStart.Set(!AutoStart.On)) core.Note("자동 실행을 바꾸지 못했습니다.", true); ShowSettings(); }); ShowSettings(); var add = new Pill("파일 선택", async () => { var f = new Microsoft.Win32.OpenFileDialog { Filter = "VIA JSON|*.json" }; if (f.ShowDialog(this) == true) await core.AddKeyboard(f.FileName); }, false, 38, "\uE710");
-            var b = Group(Line("백그라운드에서 계속 실행", "창을 닫아도 꺼지지 않고 작업 표시줄 오른쪽 아이콘으로 남습니다", stay), Line("Windows 시작 시 자동 실행", "로그인하면 창을 띄우지 않고 아이콘으로 시작합니다", boot), Line("장치 자동 검색", "끄면 다시 검색 버튼으로만 찾습니다", auto), Line("키보드 정보 온라인 확인", "새 키보드의 제품 ID를 VIA(usevia.app)나 Keychron 서버로 보내 배열을 받습니다", online), Line("키보드 추가", "제조사가 제공하는 VIA용 JSON 파일을 고르거나 창에 끌어다 놓으세요", add)).Cell(0, 2);
-            var reset = new Pill("설정 초기화", async () => { if (!await Ask("설정 초기화", "설정을 처음 상태로 되돌릴까요? 저장한 장치 프로필은 그대로 유지됩니다.", "초기화")) return; core.Note("설정을 초기화했습니다."); AutoStart.Set(false); Change(() => Settings.Now = new Settings(), true); }, false, 42, "\uE7A7") { HorizontalAlignment = HorizontalAlignment.Left };
-            var scan = new Pill("연결 진단", () => Go("scan"), false, 42, "\uE9D9").At(10); // only needed for problem reports, so it is not in the menu
-            var foot = Ui.Row(reset, folder, scan); if (Hayen.Update.Repo != "") { update = new Pill("업데이트 확인", Renew, false, 42, "\uE896").At(10); foot.Children.Add(update); settingTaps.Add(update); } g.Add(a, b, foot.Cell(0, 4)); parts["settings"] = new FrameworkElement[] { a, b, foot };
-            foreach (var s in new[] { mode, blur, animation }) settingTaps.AddRange(s.taps); settingTaps.Add(language); settingTaps.Add(auto); settingTaps.Add(stay); settingTaps.Add(boot); settingTaps.Add(online); settingTaps.Add(add); settingTaps.Add(folder); settingTaps.Add(reset); settingTaps.Add(scan);
+            var general = Group(Line("백그라운드에서 계속 실행", "창을 닫아도 꺼지지 않고 작업 표시줄 오른쪽 아이콘으로 남습니다", stay), Line("Windows 시작 시 자동 실행", "로그인하면 창을 띄우지 않고 아이콘으로 시작합니다", boot)); var devices = Group(Line("장치 자동 검색", "끄면 다시 검색 버튼으로만 찾습니다", auto), Line("키보드 정보 온라인 확인", "새 키보드의 제품 ID를 VIA(usevia.app)나 Keychron 서버로 보내 배열을 받습니다", online), Line("키보드 추가", "제조사가 제공하는 VIA용 JSON 파일을 고르거나 창에 끌어다 놓으세요", add));
+            var reset = new Pill("설정 초기화", async () => { if (!await Ask("설정 초기화", "설정을 처음 상태로 되돌릴까요? 저장한 장치 프로필은 그대로 유지됩니다.", "초기화")) return; core.Note("설정을 초기화했습니다."); AutoStart.Set(false); Change(() => Settings.Now = new Settings(), true); }, false, 38, "\uE7A7");
+            var scan = new Pill("연결 진단", () => Go("scan"), false, 38, "\uE9D9"); // only needed for problem reports, so it is not in the menu
+            var about = Group(new UIElement[] { Hayen.Update.Repo == "" ? null : Line("Hayen " + Hayen.Update.Name(Hayen.Update.Current), "새 버전이 있으면 받아서 설치합니다", update = new Pill("업데이트 확인", Renew, false, 38, "\uE896")), Line("저장한 프로필", "장치 프로필이 저장된 폴더를 엽니다", folder), Line("문제 확인", "장치가 보이지 않을 때 인식된 연결을 확인합니다", scan), Line("처음 상태로", "저장한 장치 프로필은 그대로 유지됩니다", reset) }.Where(l => l != null).ToArray());
+            settingBar = new Segments("설정", new[] { "화면", "테마", "언어", "일반", "장치", "정보" }, Pane) { Width = 690, Margin = new Thickness(3, 0, 3, 0) }; var bar = new Glass(24, .045, .55, 18) { Height = 48, HorizontalAlignment = HorizontalAlignment.Left }; bar.Children.Add(settingBar); g.Children.Add(bar);
+            settingTaps.AddRange(settingBar.taps); panes.Clear(); panes.AddRange(new FrameworkElement[] { look, Looks(), Languages(), general, devices, about }); foreach (var p in panes) { p.Visibility = Visibility.Collapsed; g.Children.Add(p.Cell(0, 2)); }
+            panes[pane].Visibility = Visibility.Visible; settingBar.Select(pane); parts["settings"] = new FrameworkElement[] { bar, panes[pane] }; if (update != null) settingTaps.Add(update);
+            foreach (var s in new[] { mode, blur, animation }) settingTaps.AddRange(s.taps); settingTaps.Add(auto); settingTaps.Add(stay); settingTaps.Add(boot); settingTaps.Add(online); settingTaps.Add(add); settingTaps.Add(folder); settingTaps.Add(reset); settingTaps.Add(scan);
+        }
+        void Pane(int i)
+        {
+            if (i == pane) return; int dir = i > pane ? 1 : -1; panes[pane].Visibility = Visibility.Collapsed; pane = i; panes[i].Visibility = Visibility.Visible; settingBar.Select(i); parts["settings"] = new[] { parts["settings"][0], panes[i] }; Motion.Rise(panes[i], 0, 22 * dir);
         }
         Pill update;
         async void Renew()
@@ -489,11 +496,23 @@ namespace Hayen
             catch (Exception e) { core.Note(L.M("새 버전을 확인하지 못했습니다: {0}", e.Message), true); }
             finally { b.IsEnabled = true; }
         }
-        void Languages()
+        readonly List<Sample> samples = new List<Sample>();
+        /// <summary>Every look as a small picture. Picking one also picks dark or light, unless Windows decides and already agrees.</summary>
+        Glass Looks()
         {
-            var g = Ui.Cols("*", "10", "*", "10", "*"); for (int i = 0; i < 3; i++) g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(56) }); Pill first = null;
-            for (int i = 0; i <= L.Ids.Length; i++) { int n = i; bool on = Settings.Now.Language == i; var p = new Pill(i == 0 ? "시스템" : L.Names[i - 1], () => { Shut(true); After(.26, () => Change(() => Settings.Now.Language = n, true)); }, on, 46); if (on) first = p; g.Children.Add(p.Cell(i % 3 * 2, i / 3)); }
-            Open(Ui.Col(Ui.Text("언어", 20, 1, FontWeights.SemiBold).At(4, 0, 0, 16), g).At(26, 24, 26, 18), 560); if (first != null) first.Focus();
+            var all = new StackPanel { Margin = new Thickness(22, 16, 22, 14) }; samples.Clear();
+            foreach (bool light in new[] { false, true })
+            {
+                bool l = light; var set = l ? Skin.Light : Skin.Dark; all.Children.Add(Ui.Text(l ? "밝은 테마" : "어두운 테마", 13, .7, FontWeights.SemiBold).At(6, l ? 4 : 0, 0, 6)); var g = new System.Windows.Controls.Primitives.UniformGrid { Columns = 5 }; all.Children.Add(g);
+                for (int i = 0; i < set.Length; i++) { int n = i; var s = new Sample(set[i], () => Change(() => { var now = Settings.Now; if (l) now.Light = n; else now.Dark = n; if (l != Theme.Light) now.Mode = l ? 1 : 0; }, true)); s.Select(set[i] == Theme.Look); samples.Add(s); settingTaps.Add(s); g.Children.Add(s.At(4, 0, 4, 9)); }
+            }
+            var box = new Glass(28, .045, .55, 28, true); box.Children.Add(all); return box;
+        }
+        Glass Languages()
+        {
+            var g = Ui.Cols("*", "10", "*", "10", "*"); for (int i = 0; i < 3; i++) g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(56) });
+            for (int i = 0; i <= L.Ids.Length; i++) { int n = i; var p = new Pill(i == 0 ? "시스템" : L.Names[i - 1], () => Change(() => Settings.Now.Language = n, true), Settings.Now.Language == i, 46); settingTaps.Add(p); g.Children.Add(p.Cell(i % 3 * 2, i / 3)); }
+            var box = new Glass(28, .045, .55, 28, true); box.Children.Add(Ui.Col(Ui.Text("앱에 표시되는 언어", 12.5, .64).At(2, 0, 0, 10), g).At(26, 18, 26, 14)); return box;
         }
         static Glass Group(params UIElement[] lines)
         {
@@ -502,14 +521,14 @@ namespace Hayen
         }
         static Grid Line(string name, string note, FrameworkElement control)
         {
-            var r = Ui.Cols("*", "Auto"); r.Height = 48; control.VerticalAlignment = VerticalAlignment.Center; if (control is Segments) control.Width = 372;
+            var r = Ui.Cols("*", "Auto"); r.Height = 62; control.VerticalAlignment = VerticalAlignment.Center; if (control is Segments) control.Width = 372;
             var t = Ui.Col(Ui.Text(name, 14.5, 1, FontWeights.SemiBold), Ui.Text(note, 12.5, .64).At(0, 2)); t.VerticalAlignment = VerticalAlignment.Center; return r.Add(t, control.Cell(1));
         }
         void ShowSettings() { var n = Settings.Now; mode.Select(n.Mode); blur.Select(n.Blur); animation.Select(n.Calm ? 1 : 0); auto.Set(n.AutoScan); if (online != null) online.Set(n.Online); if (boot != null) { stay.Set(n.Tray); boot.Set(AutoStart.On); } }
         async void Change(Action edit, bool look)
         {
-            bool wasAuto = Settings.Now.AutoScan, light = Theme.Light; string lang = L.Now; int soft = Settings.Now.Blur; edit(); Settings.Apply(); ShowSettings(); Perch(); if (!Settings.Save()) core.Note("설정을 저장할 수 없습니다.", true);
-            if (look && (light != Theme.Light || lang != L.Now || soft != Settings.Now.Blur)) Restyle();
+            bool wasAuto = Settings.Now.AutoScan, light = Theme.Light; var skin = Theme.Look; string lang = L.Now; int said = Settings.Now.Language, soft = Settings.Now.Blur; edit(); Settings.Apply(); ShowSettings(); Perch(); if (!Settings.Save()) core.Note("설정을 저장할 수 없습니다.", true);
+            if (look && (light != Theme.Light || skin != Theme.Look || lang != L.Now || said != Settings.Now.Language || soft != Settings.Now.Blur)) Restyle();
             if (!wasAuto && Settings.Now.AutoScan) await core.Poll();
         }
 
@@ -517,7 +536,7 @@ namespace Hayen
         string shown = null; bool spinning;
         void Refresh()
         {
-            if (!Motion.Instant && (core.Ms != null && core.Info.Kind != pageKind || core.Kb != null && core.Board.Kind != boardKind)) { quiet = true; Restyle(); return; } // both pages are laid out per model
+            if (!Motion.Instant && (core.Ms != null && core.Info.Kind + core.Info.Name != pageKind || core.Kb != null && core.Board.Kind != boardKind)) { quiet = true; Restyle(); return; } // both pages are laid out per model
             Shelve(); Light();
             if (here == "keyboard" && core.Kb != null) Ui.Swap(title, core.Def.Name);
             nav["keyboard"].IsEnabled = core.Kb != null; nav["mouse"].IsEnabled = core.Ms != null; refresh.IsEnabled = !core.Busy;

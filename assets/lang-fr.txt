@@ -189,7 +189,6 @@ Logitech 인터페이스 미확인	Interface Logitech non vérifiée
 Logitech 마우스 응답 없음	La souris Logitech ne répond pas
 DPI 값 미확인	Valeur DPI inconnue
 내장 프로필은 바꾸지 않습니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다.	Les profils intégrés restent intacts. Reconnectez la souris pour les retrouver.
-작업 공간을 준비하고 있습니다…	Préparation de l’espace de travail…
 여기에 놓으면 키보드를 추가합니다	Déposez ici pour ajouter le clavier
 장치 작업이 끝난 뒤 닫을 수 있습니다.	Fermeture possible quand l’appareil aura terminé.
 내 장비	Mes appareils
@@ -226,7 +225,7 @@ HID 인터페이스 없음	Aucune interface HID
 지원	Pris en charge
 공식 웹	Site officiel
 시스템	Système
-화면 모드	Apparence
+화면 모드	Mode
 다크	Sombre
 라이트	Clair
 배경	Arrière-plan
@@ -381,3 +380,30 @@ Windows 시작 시 자동 실행	Démarrer avec Windows
 자동 실행을 바꾸지 못했습니다.	Impossible de modifier le démarrage avec Windows.
 Hayen 열기	Ouvrir Hayen
 종료	Quitter
+화면	Apparence
+일반	Général
+장치	Appareils
+정보	À propos
+새 버전이 있으면 받아서 설치합니다	Télécharge et installe une nouvelle version si elle existe
+저장한 프로필	Profils enregistrés
+장치 프로필이 저장된 폴더를 엽니다	Ouvre le dossier des profils d'appareils
+문제 확인	Dépannage
+장치가 보이지 않을 때 인식된 연결을 확인합니다	Affiche les connexions détectées si un appareil manque
+처음 상태로	Repartir de zéro
+저장한 장치 프로필은 그대로 유지됩니다	Les profils d'appareils enregistrés sont conservés
+테마	Thème
+어두운 테마	Thèmes sombres
+밝은 테마	Thèmes clairs
+기본 다크	Sombre classique
+올 블랙	Tout noir
+네이비	Bleu marine
+포레스트	Forêt
+와인	Bordeaux
+딥 퍼플	Violet profond
+딥 틸	Bleu canard
+더스티 로즈	Vieux rose
+브론즈	Bronze
+올리브	Olive
+기본 라이트	Clair classique
+화이트 앤 네이비	Blanc et marine
+화이트 앤 포레스트	Blanc et forêt

@@ -29,7 +29,7 @@ namespace Hayen
     /// <summary>One connected product, as shown on the home page.</summary>
     public class Item
     {
-        public int Id; public string Name, Url, Art; public bool Keyboard, Ready, Asleep, View; public Device Dev; public Definition Def; public Msg Status = ""; public Power Power;
+        public int Id; public string Name, Url; public bool Keyboard, Ready, Asleep, View; public Device Dev; public Definition Def; public Msg Status = ""; public Power Power;
         public string Key { get { return Id.ToString("X8"); } }
         /// <summary>Everything pointing or typing that Hayen has no controls for: known brands get a link, the rest are listed by name.</summary>
         public static Item Other(IEnumerable<Device> group)

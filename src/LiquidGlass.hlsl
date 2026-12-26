@@ -10,6 +10,7 @@ float  rim      : register(c6); // edge light
 float2 ptr      : register(c7); // pointer position (DIP)
 float  glow     : register(c8); // pointer light
 float  shade    : register(c9); // dark edge, for light mode
+float3 hue      : register(c10); // colour of the glass, white for the grey themes
 
 float4 main(float2 uv : TEXCOORD) : COLOR
 {
@@ -40,5 +41,5 @@ float4 main(float2 uv : TEXCOORD) : COLOR
 
     lit = saturate(lit);
     float a = saturate(0.5 - d);
-    return float4(lit.xxx * a, a);
+    return float4(lit * hue * a, a);
 }

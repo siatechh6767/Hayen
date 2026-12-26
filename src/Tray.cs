@@ -45,7 +45,7 @@ namespace Hayen
         {
             Shut(); var at = F.Cursor.Position; var area = F.Screen.FromPoint(at).WorkingArea; Tap first = Choice("Hayen 열기", "\uE8A7", open); var all = new StackPanel { MinWidth = 190 };
             if (line != "") all.Children.Add(Ui.Text(line, 12.5, .7).At(14, 6, 14, 8)); all.Add(first, Choice("종료", "\uE7E8", quit));
-            var plate = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(6), Margin = new Thickness(10), Background = Ui.S(Theme.Light ? Color.FromRgb(248, 248, 250) : Color.FromRgb(24, 24, 26)), BorderBrush = Ui.W(.18), BorderThickness = new Thickness(1), Child = all };
+            var plate = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(6), Margin = new Thickness(10), Background = Ui.S(Theme.Look.Panel), BorderBrush = Ui.W(.18), BorderThickness = new Thickness(1), Child = all };
             var m = new Window { Title = "Hayen", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, SizeToContent = SizeToContent.WidthAndHeight, FontFamily = Ui.Face(), Content = plate, Left = -9999, Top = -9999, Opacity = 0 }; menu = m;
             m.Deactivated += (s, e) => { if (menu == m) Shut(); }; m.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Shut(); else if (e.Key == Key.Down || e.Key == Key.Up) { m.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); e.Handled = true; } };
             m.Show(); var h = new WindowInteropHelper(m).Handle;

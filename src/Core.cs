@@ -163,7 +163,7 @@ namespace Hayen
             var via = g.Where(x => x.IsVia).ToList(); var o = Item.Other(g) ?? new Item { Id = g[0].Id, Name = g[0].Name, Keyboard = true, Dev = g[0] }; o.Keyboard = true; o.Dev = via.Count > 0 ? via[0] : g[0];
             if (via.Count != 1) { o.Status = "장치 감지 · VIA 확인 필요"; return new Found { Item = o }; }
             var d = Catalog.Find(via[0]); if (d == null) { o.Status = "장치 감지 · 키보드 정보 없음"; o.Url = o.Url ?? "https://usevia.app/"; return new Found { Item = o }; } // nothing is sent until the model is known
-            o.Name = d.Name; o.Url = null; o.Def = d; o.Art = d.Builtin ? "keyboard.png" : null; o.Status = "장치 감지 · VIA 확인 필요";
+            o.Name = d.Name; o.Url = null; o.Def = d; o.Status = "장치 감지 · VIA 확인 필요";
             try
             {
                 int v = Via.Version(bus, via[0]), n = v < 9 || v > 12 ? 0 : Via.Layers(bus, via[0]); if (n < 1 || n > 16) return new Found { Item = o };
@@ -204,7 +204,7 @@ namespace Hayen
                     else if (d.IsLogi) using (var s = new LogiSession(bus, d)) { s.Prepare(); info = s.Info; v = s.Read(); cell = Power.Ask(s); }
                     else if (d.Keeps) using (var s = Session(d)) { s.Prepare(); v = s.Read(); info = s.Info; v = Recall(info, v); hm = hh = info.Toggles.Length > 0; cell = Power.Ask(s); }
                     else using (var s = new MouseSession(bus, d)) { s.Prepare(); v = s.Values(); info = s.Info; hm = s.HasMotion; hh = s.HasHyper; cell = Power.Ask(s); }
-                    o.Dev = d; o.Ready = true; o.Asleep = false; o.Power = cell ?? (d.IsShark ? Items.Where(i => i.Id == d.Id).Select(i => i.Power).FirstOrDefault() : null); o.View = info.View && info.Url != null; o.Name = info.Name; o.Url = info.Url; o.Art = info.Photo ? "mouse.png" : null; o.Status = d.IsShark || !info.Readable ? (Msg)"연결됨 · 현재 값을 읽을 수 없는 모델" : L.M("연결됨 · {0} DPI", v.DPI.ToString("N0"));
+                    o.Dev = d; o.Ready = true; o.Asleep = false; o.Power = cell ?? (d.IsShark ? Items.Where(i => i.Id == d.Id).Select(i => i.Power).FirstOrDefault() : null); o.View = info.View && info.Url != null; o.Name = info.Name; o.Url = info.Url; o.Status = d.IsShark || !info.Readable ? (Msg)"연결됨 · 현재 값을 읽을 수 없는 모델" : L.M("연결됨 · {0} DPI", v.DPI.ToString("N0"));
                     return new Found { Item = o, Use = () =>
                     {
                         bool same = old != null && old.Path == d.Path; Ms = d; Info = info; HasMotion = hm; HasHyper = hh;

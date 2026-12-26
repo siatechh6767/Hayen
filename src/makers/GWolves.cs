@@ -184,6 +184,7 @@ namespace Hayen
     {
         public int Pid = 0x5618, Number = 5, Dpi = 800, DpiY = 800, Rate = 1, Lod = 1, Stage = 1, Cell = 82, Plug = 0, Sleep = 60, Motion = 1, Snap = 0, Hush = -1; /* Hush: a command that gets no answer */ public bool On = true, Deaf; public int[] Others = { 400, 0, 3200 }; public byte[] Memory = new byte[256]; public List<string> Log = new List<string>();
         public int Kind { get { return GWolvesTable.Of(new Device { Vendor = 0x33E4, Product = Pid }).Kind; } }
+        public SimGWolves(int product) : this() { Pid = product; }
         public SimGWolves() { for (int i = 0; i < 256; i++) Memory[i] = (byte)(i * 3); Pair(0, 1); Pair(2, 3); Pair(4, 1); Pair(10, 1); Pair(0xAB, 1); Pair(0xAF, 0); Pair(0xB1, 0); Pair(0xEF, 9); Pair(0xF1, 0x83); Pair(0xF5, 11); Pair(0xF7, 4); new byte[] { 7, 7, 0, 0x47, 15, 15, 0, 0x37, 63, 63, 0, 0xD7 }.CopyTo(Memory, 12); } // stages 400, 800, 3200
         public void Pair(int at, int v) { Memory[at] = (byte)v; Memory[at + 1] = (byte)(0x55 - v); }
         public Device Device { get { return Kind == 0 ? new Device { Path = "sim-gwolves", Name = "G-Wolves", Vendor = 0x33E4, Product = Pid, Page = 0xFF02, Usage = 2, Input = 17, Output = 17 } : new Device { Path = "sim-gwolves", Name = "G-Wolves", Vendor = 0x33E4, Product = Pid, Page = 0xFFFF, Usage = 0, Feature = 65 }; } }

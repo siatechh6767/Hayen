@@ -57,6 +57,8 @@ namespace Hayen
         static double Mix(double a, double b, double k) { return a + (b - a) * k; }
         static Point At(double x, double y) { return new Point(x, y); }
         static void Put(DrawingContext d, Geometry g, Brush fill, Pen pen, double x, double y, double scale = 1) { d.PushTransform(new MatrixTransform(scale, 0, 0, scale, x, y)); d.DrawGeometry(fill, pen, g); d.Pop(); }
+        /// <summary>Wheel and side buttons, in the colour of the look.</summary>
+        static Brush Accent(Color plain) { return new SolidColorBrush(Theme.Look.Plain ? plain : Theme.Solid); }
         static Brush Shell()
         {
             var b = new LinearGradientBrush(Color.FromRgb(0xFA, 0xFA, 0xFB), Theme.Light ? Color.FromRgb(0xB4, 0xB5, 0xB9) : Color.FromRgb(0x8C, 0x8D, 0x92), 90); b.Freeze(); return b;
@@ -64,16 +66,16 @@ namespace Hayen
         /// <summary>The mouse from its side, its front to the right. x is its middle and y its underside.</summary>
         static void SideView(DrawingContext d, double x, double y, double press = 0, double tilt = 0, double dim = 1)
         {
-            d.PushTransform(new TranslateTransform(x, y)); d.PushTransform(new RotateTransform(tilt)); d.PushOpacity(dim); var dark = new Pen(new SolidColorBrush(Color.FromArgb(150, 30, 30, 34)), 1.4); var soft = new SolidColorBrush(Color.FromArgb(190, 34, 34, 38));
-            d.DrawRoundedRectangle(soft, null, new Rect(-40, -.5, 20, 3), 1.5, 1.5); d.DrawRoundedRectangle(soft, null, new Rect(24, -.5, 18, 3), 1.5, 1.5); d.DrawEllipse(soft, null, At(29, -34), 9, 9); d.DrawGeometry(Shell(), P(.3, 1), Body);
-            d.PushTransform(new RotateTransform(press * 4, 4, -45)); d.DrawGeometry(null, new Pen(Brushes.White, 4.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Plate); d.Pop(); d.DrawGeometry(null, dark, Plate.Clone()); d.DrawLine(new Pen(soft, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, At(-16, -26), At(-6, -26)); d.DrawLine(new Pen(soft, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, At(2, -25), At(11, -23)); d.Pop(); d.Pop(); d.Pop();
+            d.PushTransform(new TranslateTransform(x, y)); d.PushTransform(new RotateTransform(tilt)); d.PushOpacity(dim); var dark = new Pen(new SolidColorBrush(Color.FromArgb(150, 30, 30, 34)), 1.4); var soft = new SolidColorBrush(Color.FromArgb(190, 34, 34, 38)); var accent = Accent(Color.FromArgb(190, 34, 34, 38));
+            d.DrawRoundedRectangle(soft, null, new Rect(-40, -.5, 20, 3), 1.5, 1.5); d.DrawRoundedRectangle(soft, null, new Rect(24, -.5, 18, 3), 1.5, 1.5); d.DrawEllipse(accent, null, At(29, -34), 9, 9); d.DrawGeometry(Shell(), P(.3, 1), Body);
+            d.PushTransform(new RotateTransform(press * 4, 4, -45)); d.DrawGeometry(null, new Pen(Brushes.White, 4.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, Plate); d.Pop(); d.DrawGeometry(null, dark, Plate.Clone()); d.DrawLine(new Pen(accent, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, At(-16, -26), At(-6, -26)); d.DrawLine(new Pen(accent, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, At(2, -25), At(11, -23)); d.Pop(); d.Pop(); d.Pop();
         }
         /// <summary>The mouse from above.</summary>
         static void TopView(DrawingContext d, double x, double y, double turn = 0, double scale = 1, double press = 0)
         {
             d.PushTransform(new TranslateTransform(x, y)); d.PushTransform(new RotateTransform(turn)); d.PushTransform(new ScaleTransform(scale, scale)); var line = new Pen(new SolidColorBrush(Color.FromArgb(140, 30, 30, 34)), 1.2);
             d.DrawRoundedRectangle(Shell(), P(.3, 1), new Rect(-21, -37, 42, 74), 20, 22); if (press > 0) { d.PushClip(new RectangleGeometry(new Rect(-21, -37, 21, 32))); d.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb((byte)(press * 90), 20, 20, 24)), null, new Rect(-21, -37, 42, 74), 20, 22); d.Pop(); }
-            d.DrawLine(line, At(0, -37), At(0, -5)); d.DrawLine(line, At(-20, -5), At(20, -5)); d.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(40, 40, 44)), null, new Rect(-3, -27, 6, 14), 3, 3); d.Pop(); d.Pop(); d.Pop();
+            d.DrawLine(line, At(0, -37), At(0, -5)); d.DrawLine(line, At(-20, -5), At(20, -5)); d.DrawRoundedRectangle(Accent(Color.FromRgb(40, 40, 44)), null, new Rect(-3, -27, 6, 14), 3, 3); d.Pop(); d.Pop(); d.Pop();
         }
         static void Floor(DrawingContext d, double y = Ground + 3) { d.DrawLine(P(.35, 2), At(14, y), At(W - 14, y)); }
         /// <summary>A little screen with a pointer on it. x from 0 to 1.</summary>

@@ -9,6 +9,8 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ![홈 화면 (라이트) / Home, light mode](docs/home-light.png)
 
+![테마 / Themes](docs/themes.png)
+
 ![래피드 트리거 / Rapid trigger](docs/rapid.png)
 
 ![마우스 고급 설정 / Advanced mouse settings](docs/mouse-advanced.png)
@@ -27,7 +29,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 [Releases](../../releases)에서 `Hayen.exe`를 받아 실행하세요. Windows 10과 11에서 동작하도록 만들었습니다(테스트는 Windows 11에서만 했습니다).
 
-설정에서 "업데이트 확인"을 누르면 새 버전이 있는지 보고, 바로 받아 설치한 뒤 앱을 다시 시작합니다(0.26부터). 이 저장소의 릴리스에서만 받고, GitHub이 알려 주는 SHA-256과 버전이 맞을 때만 바꿉니다. 직접 받은 `Hayen.exe`를 쓰던 파일에 덮어써도 됩니다. 설정과 프로필은 그대로 남습니다.
+설정의 "정보" 탭에서 "업데이트 확인"을 누르면 새 버전이 있는지 보고, 바로 받아 설치한 뒤 앱을 다시 시작합니다(0.26부터). 이 저장소의 릴리스에서만 받고, GitHub이 알려 주는 SHA-256과 버전이 맞을 때만 바꿉니다. 직접 받은 `Hayen.exe`를 쓰던 파일에 덮어써도 됩니다. 설정과 프로필은 그대로 남습니다.
 
 서명하지 않은 프로그램이라 Windows가 "PC를 보호했습니다"라고 경고할 수 있습니다. 걱정되면 소스를 확인하고 [직접 빌드](#직접-빌드)해서 쓸 수 있습니다.
 
@@ -58,7 +60,9 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 
 ### 알아두세요
 
-- **백그라운드 실행 (0.28):** 설정에서 "백그라운드에서 계속 실행"을 켜면 창을 닫아도 작업 표시줄 오른쪽 아이콘으로 남습니다. 아이콘을 누르면 창이 열리고, 마우스 오른쪽 버튼으로 종료합니다. 배터리를 알려 주는 마우스는 아이콘에 잔량도 나옵니다. 창이 없을 때는 장치를 30초마다만 확인합니다.
+- **테마 (0.35):** 설정의 "테마" 탭에서 어두운 테마 10개와 밝은 테마 3개 중에 고릅니다. 다크와 라이트에 쓸 테마를 따로 기억하므로, 화면 모드를 "시스템"으로 두면 Windows 설정에 맞춰 바뀝니다. 마우스 그림의 휠과 사이드 버튼, 키보드 그림의 Esc와 Enter도 테마 색으로 바뀝니다(실제 기기의 색이나 조명은 바뀌지 않습니다).
+- **기기 그림 (0.35):** 키보드는 읽어 온 배열대로 그리고, 배열을 읽을 수 없으면 이름으로 크기를 짐작합니다. 마우스는 모델 이름을 보고 일반, 벌집 타공, 뼈대형 타공(WLmouse), 핑거팁, 인체공학 모양 중에서 고릅니다. 실제 제품 사진이 아니라 구분을 돕는 그림이며, 모양을 확인하지 못한 모델은 일반 모양으로 나옵니다.
+- **백그라운드 실행 (0.28):** 설정의 "일반" 탭에서 "백그라운드에서 계속 실행"을 켜면 창을 닫아도 작업 표시줄 오른쪽 아이콘으로 남습니다. 아이콘을 누르면 창이 열리고, 마우스 오른쪽 버튼으로 종료합니다. 배터리를 알려 주는 마우스는 아이콘에 잔량도 나옵니다. 창이 없을 때는 장치를 30초마다만 확인합니다.
 - **Windows 시작 시 자동 실행 (0.28):** 켜면 로그인할 때 창 없이 아이콘으로 시작합니다. 현재 사용자의 Windows 시작 프로그램 목록에 Hayen 한 줄만 추가하고, 끄면 지웁니다. 두 기능 모두 처음에는 꺼져 있습니다. `Hayen.exe`를 지우기 전에는 이 기능을 먼저 꺼 주세요.
 - **고급 설정 (0.27):** 마우스 화면의 "고급"에서 센서 성능 모드, 슬램 클릭 방지, 디바운스, 절전 시간, 센서 각도 등을 바꿉니다. 마우스가 알려 준 항목만 나오며, 실물에서 읽기를 확인한 것은 Ninjutso Ten Air뿐입니다. [모델별 목록](docs/MICE.md#고급-설정--advanced-settings)
 - **클릭 입력 지점:** Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT, G-Wolves HTS Plus Pro, Keychron HE 일부처럼 조절할 수 있는 마우스에만 나옵니다. 가상 장치로만 테스트했습니다.
@@ -83,7 +87,7 @@ A Windows app for setting up keyboards and mice in one place. One exe, nothing t
 ### 개인 정보
 
 - 광고, 분석, 로그 전송이 없습니다.
-- 처음 보는 VIA 키보드를 연결했을 때만 `usevia.app`에 접속해 제품 ID에 맞는 배열을 받습니다. VIA 목록에 없는 Keychron 키보드는 `launcher.keychron.com`에서 받습니다. 설정의 "키보드 정보 온라인 확인"에서 끌 수 있습니다.
+- 처음 보는 VIA 키보드를 연결했을 때만 `usevia.app`에 접속해 제품 ID에 맞는 배열을 받습니다. VIA 목록에 없는 Keychron 키보드는 `launcher.keychron.com`에서 받습니다. 설정 "장치" 탭의 "키보드 정보 온라인 확인"에서 끌 수 있습니다.
 - "업데이트 확인" 버튼을 누를 때만 GitHub에 접속해 새 버전을 확인하고, 설치에 동의하면 받습니다.
 - 설정과 프로필은 `%LOCALAPPDATA%\Hayen`에만 저장됩니다. 지우려면 exe와 이 폴더를 삭제하세요.
 
@@ -99,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test
 
 ### 문제 신고
 
-[Issues](../../issues)에 기기 이름과 앱의 "설정 → 연결 진단 → 진단 정보 복사" 내용을 남겨 주세요.
+[Issues](../../issues)에 기기 이름과 앱의 "설정 → 정보 → 연결 진단 → 진단 정보 복사" 내용을 남겨 주세요.
 
 ### 라이선스
 
@@ -119,7 +123,7 @@ The app is available in Korean, English, Japanese, Simplified Chinese, Spanish, 
 
 Get `Hayen.exe` from [Releases](../../releases). It is built for Windows 10 and 11, and has been tested on Windows 11 only.
 
-To update, press "Check for Updates" in Settings: Hayen downloads the new version, installs it and restarts (since 0.26). It takes files only from the releases of this repository, and only if the SHA-256 stated by GitHub and the version match. You can also replace your `Hayen.exe` by hand. Settings and profiles are kept.
+To update, press "Check for Updates" under Settings → About: Hayen downloads the new version, installs it and restarts (since 0.26). It takes files only from the releases of this repository, and only if the SHA-256 stated by GitHub and the version match. You can also replace your `Hayen.exe` by hand. Settings and profiles are kept.
 
 The exe is not signed, so Windows may show "Windows protected your PC". You can read the source and [build it yourself](#build).
 
@@ -150,7 +154,9 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 
 ### Good to know
 
-- **Running in the background (0.28):** with "Keep Running in Background" on in Settings, closing the window leaves an icon at the right of the taskbar. Click it to open the window, right-click to quit. For a mouse that reports its battery, the icon shows the level. Without a window, devices are only checked every 30 seconds.
+- **Themes (0.35):** Settings → Theme has ten dark and three light themes. One is remembered for dark mode and one for light mode, so with the mode set to System they follow Windows. In the pictures, the mouse wheel and side buttons and the Esc and Enter keys take the theme colour; the real devices and their lighting are not changed.
+- **Device pictures (0.35):** a keyboard is drawn with the layout read from it, or with a usual one guessed from its name. A mouse is drawn solid, honeycomb, open-frame (WLmouse), fingertip or ergonomic, going by its model name. These are drawings to tell devices apart, not product photos, and a model whose build is not known gets the usual shape.
+- **Running in the background (0.28):** with "Keep Running in Background" on under Settings → General, closing the window leaves an icon at the right of the taskbar. Click it to open the window, right-click to quit. For a mouse that reports its battery, the icon shows the level. Without a window, devices are only checked every 30 seconds.
 - **Start with Windows (0.28):** Hayen starts as an icon, without a window, when you sign in. This adds one Hayen entry to the current user's Windows startup list, and turning it off removes it. Both are off at first. Turn this off before you delete `Hayen.exe`.
 - **Advanced settings (0.27):** "Advanced" on the mouse page has sensor mode, slam click filter, debounce, sleep time, sensor angle and more. Only what the mouse reports is shown; reading has been checked on a real Ninjutso Ten Air only. [By model](docs/MICE.md#고급-설정--advanced-settings)
 - **Click actuation** appears only on mice where it can be set, such as Logitech Superstrike, Finalmouse Starlight X, RAWM Leviathan V4 GT and G-Wolves HTS Plus Pro and some Keychron HE mice. Simulated only.
@@ -175,7 +181,7 @@ Products Hayen cannot change, such as Razer keyboards, Venom 60 HE, Glorious GMM
 ### Privacy
 
 - No ads, analytics or log uploads.
-- The app contacts `usevia.app` only when an unknown VIA keyboard is connected, to get the layout for its product ID. For Keychron keyboards missing from VIA's list it asks `launcher.keychron.com`. Turn this off in Settings under "Look Up Keyboards Online".
+- The app contacts `usevia.app` only when an unknown VIA keyboard is connected, to get the layout for its product ID. For Keychron keyboards missing from VIA's list it asks `launcher.keychron.com`. Turn this off with "Look Up Keyboards Online" under Settings → Devices.
 - The app contacts GitHub only when you press "Check for Updates", and downloads the new version only if you agree.
 - Settings and profiles stay in `%LOCALAPPDATA%\Hayen`. To remove the app, delete the exe and that folder.
 
@@ -191,7 +197,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test
 
 ### Problems
 
-Open an [issue](../../issues) with the device name and the text from Settings → Diagnostics → Copy Diagnostics.
+Open an [issue](../../issues) with the device name and the text from Settings → About → Diagnostics → Copy Diagnostics.
 
 ### License
 

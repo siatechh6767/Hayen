@@ -160,8 +160,25 @@ namespace Hayen
         {
             AutomationProperties.SetItemStatus(this, L.T(v ? "켜짐" : "꺼짐")); if (v == on) return; on = v;
             Motion.To(Motion.Rig(knob).T, TranslateTransform.XProperty, on ? 24 : 0, .55, Motion.Bouncy);
-            Motion.Colour(track, on ? Ui.C(.95) : Ui.C(.13), .28); Motion.Colour(knobFill, on ? Theme.OnSolid : Colors.White, .28);
+            Motion.Colour(track, on ? Theme.Look.Plain ? Ui.C(.95) : Theme.Solid : Ui.C(.13), .28); Motion.Colour(knobFill, on ? Theme.OnSolid : Colors.White, .28);
         }
+    }
+
+    /// <summary>A small drawing of the app in one look, with its name.</summary>
+    public class Sample : Tap
+    {
+        readonly Border frame;
+        public Sample(Skin k, Action pick) : base(14)
+        {
+            AutomationProperties.SetName(this, L.T(k.Name)); PressScale = .95; HoverScale = 1.025;
+            var side = new Border { Width = 34, CornerRadius = new CornerRadius(7), Background = Ui.S(k.Panel), BorderBrush = Ui.S(k.Line), BorderThickness = new Thickness(1), Child = new Border { Height = 9, CornerRadius = new CornerRadius(4.5), Background = Ui.S(k.Solid), Margin = new Thickness(5, 8, 5, 0), VerticalAlignment = VerticalAlignment.Top } };
+            var lines = Ui.Col(new Border { Height = 5, Width = 42, CornerRadius = new CornerRadius(2.5), Background = Ui.S(k.Ink), HorizontalAlignment = HorizontalAlignment.Left }, new Border { Height = 9, CornerRadius = new CornerRadius(4.5), Background = Ui.S(k.Solid), Margin = new Thickness(0, 14, 14, 0) }).At(9, 11, 9, 0);
+            var card = new Border { CornerRadius = new CornerRadius(7), Background = Ui.S(k.Panel), BorderBrush = Ui.S(k.Line), BorderThickness = new Thickness(1), Child = lines, Margin = new Thickness(7, 0, 0, 0) };
+            var pic = new Border { Height = 72, CornerRadius = new CornerRadius(11), Background = Ui.S(k.Back), BorderBrush = Ui.S(k.Line), BorderThickness = new Thickness(1), Padding = new Thickness(7), Margin = new Thickness(4), Child = Ui.Cols("Auto", "*").Add(side, card.Cell(1)) };
+            frame = new Border { CornerRadius = new CornerRadius(15), BorderBrush = Ui.W(.95), BorderThickness = new Thickness(2), Opacity = 0 }; var name = Ui.Text(k.Name, 12.5, 1, FontWeights.SemiBold).At(4, 3, 4, 0); name.HorizontalAlignment = HorizontalAlignment.Center;
+            Body.Children.Add(Ui.Col(new Grid().Add(pic, frame), name)); Click += (s, e) => pick();
+        }
+        public void Select(bool on) { AutomationProperties.SetItemStatus(this, on ? L.T("켜짐") : ""); Motion.To(frame, OpacityProperty, on ? 1 : 0, .25); }
     }
 
     /// <summary>A small battery with its level beside it. Takes no room while there is nothing to show.</summary>
@@ -195,8 +212,8 @@ namespace Hayen
         {
             Height = 34; Background = Brushes.Transparent; Cursor = Cursors.Hand; Focusable = true; FocusVisualStyle = null; AutomationProperties.SetName(this, "DPI");
             Children.Add(Track = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.W(.13) });
-            fill = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.W(.92), HorizontalAlignment = HorizontalAlignment.Left }; Children.Add(fill);
-            knob = new Border { Width = K, Height = K, CornerRadius = new CornerRadius(K / 2), Background = Ui.S(Theme.Light ? Theme.Solid : Colors.White), HorizontalAlignment = HorizontalAlignment.Left }; Motion.Rig(knob); Children.Add(knob);
+            fill = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.S(Theme.Fill), HorizontalAlignment = HorizontalAlignment.Left }; Children.Add(fill);
+            knob = new Border { Width = K, Height = K, CornerRadius = new CornerRadius(K / 2), Background = Ui.S(Theme.Light ? Theme.Solid : Theme.Look.Ink), HorizontalAlignment = HorizontalAlignment.Left }; if (!Theme.Light && !Theme.Look.Plain) { knob.BorderBrush = Ui.S(Theme.Solid); knob.BorderThickness = new Thickness(5); } Motion.Rig(knob); Children.Add(knob);
             SizeChanged += (s, e) => Draw(); IsEnabledChanged += (s, e) => Motion.To(this, OpacityProperty, IsEnabled ? 1 : .34, .3);
             MouseEnter += (s, e) => Motion.Scale(knob, 1.1, .4, Motion.Bouncy); MouseLeave += (s, e) => { if (!drag) Motion.Scale(knob, 1, .4, Motion.Soft); };
         }

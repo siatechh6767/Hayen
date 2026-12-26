@@ -189,7 +189,6 @@ Logitech 인터페이스 미확인	Interfaz Logitech sin verificar
 Logitech 마우스 응답 없음	El mouse Logitech no responde
 DPI 값 미확인	DPI desconocido
 내장 프로필은 바꾸지 않습니다. 마우스를 다시 연결하면 원래 설정으로 돌아갑니다.	Los perfiles integrados no se modifican. Reconecta el mouse para volver a ellos.
-작업 공간을 준비하고 있습니다…	Preparando el espacio de trabajo…
 여기에 놓으면 키보드를 추가합니다	Suelta aquí para añadir el teclado
 장치 작업이 끝난 뒤 닫을 수 있습니다.	Podrás cerrar cuando termine el dispositivo.
 내 장비	Mis equipos
@@ -226,7 +225,7 @@ HID 인터페이스 없음	Sin interfaces HID
 지원	Compatible
 공식 웹	Web oficial
 시스템	Sistema
-화면 모드	Apariencia
+화면 모드	Modo
 다크	Oscuro
 라이트	Claro
 배경	Fondo
@@ -381,3 +380,30 @@ Windows 시작 시 자동 실행	Iniciar con Windows
 자동 실행을 바꾸지 못했습니다.	No se pudo cambiar el inicio con Windows.
 Hayen 열기	Abrir Hayen
 종료	Salir
+화면	Apariencia
+일반	General
+장치	Dispositivos
+정보	Acerca de
+새 버전이 있으면 받아서 설치합니다	Descarga e instala una versión nueva si la hay
+저장한 프로필	Perfiles guardados
+장치 프로필이 저장된 폴더를 엽니다	Abre la carpeta de los perfiles de dispositivos
+문제 확인	Solución de problemas
+장치가 보이지 않을 때 인식된 연결을 확인합니다	Muestra las conexiones detectadas si falta un dispositivo
+처음 상태로	Empezar de nuevo
+저장한 장치 프로필은 그대로 유지됩니다	Los perfiles de dispositivos guardados se conservan
+테마	Tema
+어두운 테마	Temas oscuros
+밝은 테마	Temas claros
+기본 다크	Oscuro clásico
+올 블랙	Todo negro
+네이비	Azul marino
+포레스트	Bosque
+와인	Vino
+딥 퍼플	Púrpura profundo
+딥 틸	Verde azulado
+더스티 로즈	Rosa viejo
+브론즈	Bronce
+올리브	Oliva
+기본 라이트	Claro clásico
+화이트 앤 네이비	Blanco y marino
+화이트 앤 포레스트	Blanco y bosque

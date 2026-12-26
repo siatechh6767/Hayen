@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
 
 namespace Hayen
@@ -32,20 +33,34 @@ namespace Hayen
         public static readonly DependencyProperty RadiusProperty = D("Radius", 1, 24), DepthProperty = D("Depth", 2, 22), StrengthProperty = D("Strength", 3, 34),
             TintProperty = D("Tint", 4, .05), GainProperty = D("Gain", 5, .62), RimProperty = D("Rim", 6, .6), GlowProperty = D("Glow", 8, 0), ShadeProperty = D("Shade", 9, 0);
         public static readonly DependencyProperty PointerProperty = DependencyProperty.Register("Pointer", typeof(Point), typeof(LensEffect), new UIPropertyMetadata(new Point(), PixelShaderConstantCallback(7)));
+        public static readonly DependencyProperty HueProperty = DependencyProperty.Register("Hue", typeof(Point3D), typeof(LensEffect), new UIPropertyMetadata(new Point3D(1, 1, 1), PixelShaderConstantCallback(10)));
         public LensEffect()
         {
             PixelShader = shader;
-            foreach (var p in new[] { InputProperty, SizeProperty, RadiusProperty, DepthProperty, StrengthProperty, TintProperty, GainProperty, RimProperty, PointerProperty, GlowProperty, ShadeProperty }) UpdateShaderValue(p);
+            foreach (var p in new[] { InputProperty, SizeProperty, RadiusProperty, DepthProperty, StrengthProperty, TintProperty, GainProperty, RimProperty, PointerProperty, GlowProperty, ShadeProperty, HueProperty }) UpdateShaderValue(p);
         }
     }
 
-    /// <summary>The blurred black-and-white backdrop. Glass panels sample it at their own position.</summary>
+    /// <summary>The blurred backdrop, a grey picture painted in the colours of the look. Glass panels sample it at their own position.</summary>
     public static class Backdrop
     {
         public static FrameworkElement Root; public static Rect Area = new Rect(0, 0, 1, 1);
-        static readonly Dictionary<string, BitmapImage> cache = new Dictionary<string, BitmapImage>();
-        static BitmapImage Get(int blur) { string n = (Theme.Light ? "light" : "dark") + blur + ".jpg"; BitmapImage b; if (!cache.TryGetValue(n, out b)) cache[n] = b = Res.Image(n); return b; }
-        public static BitmapImage Sharp { get { return Get(Settings.Now.Blur); } } public static BitmapImage Frost { get { return Get(Settings.Now.Blur == 2 ? 3 : Settings.Now.Blur); } }
+        static readonly Dictionary<string, BitmapSource> cache = new Dictionary<string, BitmapSource>(); static Skin of;
+        static BitmapSource Get(int blur, bool glass)
+        {
+            if (of != Theme.Look) { cache.Clear(); of = Theme.Look; } string n = (Theme.Light ? "light" : "dark") + blur + ".jpg", key = n + (glass && !plain); BitmapSource b;
+            if (!cache.TryGetValue(key, out b)) { b = Res.Image(n); cache[key] = b = plain ? b : Paint(b, glass); } return b;
+        }
+        static bool plain { get { return Theme.Look == Skin.Dark[0] || Theme.Look == Skin.Light[0]; } }
+        /// <summary>Brings the grey picture to the brightness of the look, and to its colour unless glass will add that. A little noise keeps dark slopes free of steps.</summary>
+        static BitmapSource Paint(BitmapSource s, bool glass)
+        {
+            var grey = new FormatConvertedBitmap(s, PixelFormats.Gray8, null, 0); int w = s.PixelWidth, h = s.PixelHeight, step = (w + 3) & ~3; var a = new byte[step * h]; grey.CopyPixels(a, step, 0); var o = new byte[w * h * 3]; var c = Theme.Look.Back; var p = (Theme.Light ? Skin.Light : Skin.Dark)[0].Back;
+            double kb = (double)c.B / p.B, kg = (double)c.G / p.G, kr = (double)c.R / p.R; if (glass) kb = kg = kr = Theme.Light ? 1 : Theme.Dim; uint r = 2463534242;
+            for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) { r ^= r << 13; r ^= r >> 17; r ^= r << 5; double v = a[y * step + x], n = (r & 255) / 256.0; o[i++] = (byte)Math.Min(255, v * kb + n); o[i++] = (byte)Math.Min(255, v * kg + n); o[i++] = (byte)Math.Min(255, v * kr + n); }
+            var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr24, null, o, w * 3); b.Freeze(); return b;
+        }
+        public static BitmapSource Sharp { get { return Get(Settings.Now.Blur, false); } } public static BitmapSource Frost { get { return Get(Settings.Now.Blur == 2 ? 3 : Settings.Now.Blur, true); } }
         public static readonly List<Glass> Panels = new List<Glass>();
         static Point aim, at;
         public static TranslateTransform Shift = new TranslateTransform();
@@ -81,12 +96,12 @@ namespace Hayen
             {
                 brush = new ImageBrush(Backdrop.Frost) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox };
                 plate.Fill = brush; plate.Effect = Lens = new LensEffect();
-                Set(LensEffect.RadiusProperty, radius); Set(LensEffect.TintProperty, Theme.Light ? .44 + tint * .9 : tint); if (Theme.Light) { Set(LensEffect.GainProperty, .46); Set(LensEffect.ShadeProperty, .20); } Set(LensEffect.RimProperty, Theme.Light ? rim * .2 : rim); Set(LensEffect.DepthProperty, depth); Set(LensEffect.StrengthProperty, depth * 1.6);
+                bool black = Theme.Look == Skin.Dark[1]; if (black) tint *= .45; else if (Theme.Light && !Theme.Look.Plain) tint += .05; Set(LensEffect.RadiusProperty, radius); var hue = Theme.Hue; Lens.SetValue(LensEffect.HueProperty, new Point3D(hue.R / 255.0, hue.G / 255.0, hue.B / 255.0)); Set(LensEffect.TintProperty, Theme.Light ? .44 + tint * .9 : tint); if (Theme.Light) { Set(LensEffect.GainProperty, .46); Set(LensEffect.ShadeProperty, .20); } Set(LensEffect.RimProperty, Theme.Light ? rim * .2 : rim); Set(LensEffect.DepthProperty, depth); Set(LensEffect.StrengthProperty, depth * 1.6);
             }
             else
             {
                 plate.RadiusX = plate.RadiusY = radius; byte t = (byte)(255 * (tint + .03));
-                plate.Fill = new SolidColorBrush(Theme.Light ? Color.FromArgb(150, 255, 255, 255) : Color.FromArgb(t, 255, 255, 255)); plate.Stroke = new SolidColorBrush(Theme.Ink(.18));
+                plate.Fill = new SolidColorBrush(Theme.Light ? Color.FromArgb(150, Theme.Look.Panel.R, Theme.Look.Panel.G, Theme.Look.Panel.B) : Color.FromArgb(t, Theme.Look.Ink.R, Theme.Look.Ink.G, Theme.Look.Ink.B)); plate.Stroke = new SolidColorBrush(Theme.Ink(.18));
             }
             Children.Add(new Grid { Children = { plate }, CacheMode = new BitmapCache() }); // the lens reruns only when its light or size changes
             SizeChanged += (s, e) => { if (Lens != null) Lens.SetValue(LensEffect.SizeProperty, new Point(Math.Max(1, ActualWidth), Math.Max(1, ActualHeight))); Backdrop.Touch(); };

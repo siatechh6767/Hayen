@@ -40,50 +40,47 @@ namespace Hayen
         }
     }
 
-    /// <summary>The opening: the mark draws itself, then flies to its place in the sidebar while the app appears behind it.</summary>
+    /// <summary>The opening: straight on the desktop, the mark draws itself and the name rises under it. Once everything is loaded the window grows out of them while the mark flies to its place in the sidebar.</summary>
     public class Splash : Grid
     {
-        public const double W = 380, H = 316, Shrink = .62; // the tile it is drawn on, and how long the window takes to become it
-        public const double Least = 1.9; // seconds the drawing needs before it may leave
-        readonly Border cover, fill; readonly Logo mark = new Logo(64); readonly StackPanel word, below; readonly TextBlock note;
+        public const double W = 280, H = 210, Shrink = .62; // the small shape the window grows from, and how long it takes to become that again
+        public const double Least = 1.75; // seconds the drawing needs before it may leave
+        readonly Logo mark = new Logo(96); readonly StackPanel word = Logo.Word(32, 12, FontWeights.SemiBold); readonly StackPanel all; readonly System.Windows.Media.Effects.DropShadowEffect near, far;
         public Splash()
         {
-            Panel.SetZIndex(this, 9); cover = new Border { Background = Ui.S(Theme.Base) }; word = Logo.Word(34, 11, FontWeights.Normal).At(0, 22);
-            fill = new Border { Background = Ui.W(1), CornerRadius = new CornerRadius(1.5), RenderTransform = new ScaleTransform(0, 1) };
-            var line = new Border { Width = 196, Height = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.W(.2), Child = fill }; note = Ui.Text("작업 공간을 준비하고 있습니다…", 13.5, .8).At(0, 16); note.HorizontalAlignment = HorizontalAlignment.Center;
-            below = Ui.Col(line, note).At(0, 40); below.HorizontalAlignment = HorizontalAlignment.Center;
-            var all = Ui.Col(mark, word, below); all.VerticalAlignment = VerticalAlignment.Center; all.HorizontalAlignment = HorizontalAlignment.Center; this.Add(cover, all);
+            // there is no backdrop, so a tight and a wide halo of the opposite tone keep mark and name readable on any wallpaper
+            Panel.SetZIndex(this, 9); IsHitTestVisible = false; var against = Theme.Light ? Colors.White : Colors.Black; near = Halo(against, 3, .75); far = Halo(against, 16, .5);
+            all = Ui.Col(mark, word.At(0, 24)); all.Margin = new Thickness(24); all.Effect = near; var outer = new Grid { Effect = far, Children = { all }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; Children.Add(outer);
         }
+        static System.Windows.Media.Effects.DropShadowEffect Halo(Color c, double blur, double strength) { return new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = blur, ShadowDepth = 0, Opacity = strength }; }
+        void Halos(double sec) { foreach (var h in new[] { near, far }) Motion.To(h, System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, 0, sec); }
         public void Play()
         {
-            mark.Open(.4); double d = .85;
-            foreach (UIElement e in word.Children) { Motion.To(e, OpacityProperty, 1, .5, null, d, 0); Motion.To(Motion.Rig(e).T, TranslateTransform.YProperty, 0, .7, null, d, 14); d += .06; }
-            Motion.To(below, OpacityProperty, 1, .4, null, 1.05, 0); Motion.To(fill.RenderTransform, ScaleTransform.ScaleXProperty, .7, 1.1, null, 1.1, 0);
+            mark.Open(.1); double d = .6; foreach (UIElement e in word.Children) { Motion.To(e, OpacityProperty, 1, .6, null, d, 0); Motion.To(Motion.Rig(e).T, TranslateTransform.YProperty, 0, .8, null, d, 16); d += .075; }
+            // a slow device: breathe until it has answered
+            all.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, .5, TimeSpan.FromSeconds(.9)) { BeginTime = TimeSpan.FromSeconds(Least + .5), AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut } });
         }
         /// <summary>The way out, in seconds from the start until nothing is left to see.</summary>
-        public const double Out = 1.55;
-        /// <summary>The opening in reverse: the window shrinks to the tile while the mark flies back to it, the line empties, the letters leave from the last to the first, and the mark undraws itself.</summary>
-        public void Farewell(FrameworkElement stage, Logo from)
+        public const double Out = 1.6;
+        /// <summary>The opening in reverse: the window shrinks into the mark while it flies back to the middle, the name comes and leaves from its last letter to the first, and the mark undraws itself.</summary>
+        public void Farewell(FrameworkElement host, Logo from)
         {
-            word.Opacity = below.Opacity = note.Opacity = 0; ((ScaleTransform)fill.RenderTransform).ScaleX = 1; cover.Opacity = 0; IsHitTestVisible = false; stage.UpdateLayout(); if (mark.ActualWidth == 0) return;
-            var a = mark.TransformToAncestor(stage).Transform(new Point()); var b = from.TransformToAncestor(stage).Transform(new Point()); var x = Motion.Rig(mark, 0, 0); double k = from.ActualWidth / mark.ActualWidth; from.Opacity = 0;
-            Motion.To(cover, OpacityProperty, 1, .36, Motion.Glide); Motion.To(x.T, TranslateTransform.XProperty, 0, Shrink, Motion.Glide, 0, b.X - a.X); Motion.To(x.T, TranslateTransform.YProperty, 0, Shrink, Motion.Glide, 0, b.Y - a.Y);
-            Motion.To(x.S, ScaleTransform.ScaleXProperty, 1, Shrink, Motion.Glide, 0, k); Motion.To(x.S, ScaleTransform.ScaleYProperty, 1, Shrink, Motion.Glide, 0, k);
-            Motion.To(word, OpacityProperty, 1, .25, null, .42, 0); Motion.To(fill.RenderTransform, ScaleTransform.ScaleXProperty, 0, .42, Motion.Glide, .5); Motion.To(below, OpacityProperty, 1, .2, null, .42, 0); Motion.To((UIElement)fill.Parent, OpacityProperty, 0, .2, null, .86);
-            double d = .78; for (int i = word.Children.Count - 1; i >= 0; i--) { var c = word.Children[i]; Motion.To(c, OpacityProperty, 0, .2, Motion.Glide, d); Motion.To(Motion.Rig(c).T, TranslateTransform.YProperty, 14, .24, Motion.Glide, d); d += .04; }
-            mark.Close(.86);
+            host.UpdateLayout(); if (mark.ActualWidth == 0) return; Fly(host, from, true, Shrink, Motion.Glide); from.Opacity = 0;
+            double d = .4; foreach (UIElement e in word.Children) { Motion.To(e, OpacityProperty, 1, .22, null, d, 0); d += .02; }
+            d = .84; for (int i = word.Children.Count - 1; i >= 0; i--) { var c = word.Children[i]; MainWindow.After(d, () => { Motion.To(c, OpacityProperty, 0, .24, Motion.Glide); Motion.To(Motion.Rig(c).T, TranslateTransform.YProperty, 14, .28, Motion.Glide); }); d += .05; }
+            mark.Close(.98);
         }
-        /// <summary>Fills the line, then hands over: reveal starts the app's own entrance, done runs when the mark has landed.</summary>
-        public void Leave(FrameworkElement stage, Func<Logo> target, Action reveal, Action done)
+        void Fly(FrameworkElement host, Logo at, bool back, double sec, System.Windows.Media.Animation.IEasingFunction ease, Action done = null)
         {
-            Motion.To(fill.RenderTransform, ScaleTransform.ScaleXProperty, 1, .3, null, 0, null, () =>
-            {
-                var to = target(); to.Opacity = 0; Motion.To(((Panel)to.Parent).Children[1], OpacityProperty, 1, .4, null, .6, 0); reveal(); IsHitTestVisible = false;
-                var a = mark.TransformToAncestor(stage).Transform(new Point()); var b = to.TransformToAncestor(stage).Transform(new Point()); var x = Motion.Rig(mark, 0, 0); double k = to.ActualWidth / mark.ActualWidth;
-                Motion.To(word, OpacityProperty, 0, .22); Motion.To(below, OpacityProperty, 0, .18); Motion.To(cover, OpacityProperty, 0, .6, null, .08);
-                Motion.To(x.T, TranslateTransform.XProperty, b.X - a.X, .85); Motion.To(x.T, TranslateTransform.YProperty, b.Y - a.Y, .85); Motion.To(x.S, ScaleTransform.ScaleXProperty, k, .85);
-                Motion.To(x.S, ScaleTransform.ScaleYProperty, k, .85, null, 0, null, () => { to.Opacity = 1; done(); });
-            });
+            var a = mark.TransformToAncestor(host).Transform(new Point()); var b = at.TransformToAncestor(host).Transform(new Point()); var x = Motion.Rig(mark, 0, 0); double k = at.ActualWidth / mark.ActualWidth, dx = b.X - a.X, dy = b.Y - a.Y; double? none = null;
+            Motion.To(x.T, TranslateTransform.XProperty, back ? 0 : dx, sec, ease, 0, back ? dx : none); Motion.To(x.T, TranslateTransform.YProperty, back ? 0 : dy, sec, ease, 0, back ? dy : none);
+            Motion.To(x.S, ScaleTransform.ScaleXProperty, back ? 1 : k, sec, ease, 0, back ? k : none); Motion.To(x.S, ScaleTransform.ScaleYProperty, back ? 1 : k, sec, ease, 0, back ? k : none, done);
+        }
+        /// <summary>Hands over: reveal starts the app's own entrance, done runs when the mark has landed.</summary>
+        public void Leave(FrameworkElement host, Func<Logo> target, Action reveal, Action done)
+        {
+            Motion.To(all, OpacityProperty, 1, .2); var to = target(); to.Opacity = 0; Motion.To(((Panel)to.Parent).Children[1], OpacityProperty, 1, .4, null, .5, 0); reveal();
+            Motion.To(word, OpacityProperty, 0, .24); Halos(.35); Fly(host, to, false, .85, null, () => { to.Opacity = 1; done(); });
         }
     }
 }
