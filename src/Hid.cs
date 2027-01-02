@@ -25,7 +25,7 @@ namespace Hayen
         public bool External { get { string p = Path.ToLowerInvariant(); if (Vendor == 0x046D && (Product == 0xC231 || Product == 0xC232)) return false; return !p.Contains("hid#") || p.Contains("vid_") || p.Contains("vid&"); } }
         public int Id { get { return Vendor << 16 | Product; } }
         /// <summary>ATK and VXE, older (FF02) or newer (FF05) kind. Other makers share vendor 3554; the mouse itself settles which it is.</summary>
-        public bool IsAtk { get { return (Vendor == 0x373B || Vendor == 0x3554) && (Page == 0xFF02 && Usage == 2 && Input == 17 && Output == 17 || Page == 0xFF05 && Input == 64 && Output == 64) || Vendor == 0x3710 && Page >= 0xFF00 && Input == 17 && Output == 17; } }
+        public bool IsAtk { get { return (Vendor == 0x373B || Vendor == 0x3554) && (Page == 0xFF02 && Usage == 2 && Input == 17 && Output == 17 || Page == 0xFF05 && Input == 64 && Output == 64) || Vendor == 0x3710 && Page >= 0xFF00 && Input == 17 && Output == 17 || Vendor == 0x379A && Product == 0x0CEC && Page == 0xFF02 && Usage == 2 && Input == 17 && Output == 17 || AtkSession.Split(this); } }
         public bool IsRazer { get { return RazerSession.Fits(this); } }
         public bool AnyMouse { get { return IsMouse || IsShark || IsLogi || IsAtk || IsRazer || Made; } }
         /// <summary>Handled by one of the drivers listed in Maker.</summary>

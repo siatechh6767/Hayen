@@ -31,8 +31,9 @@ ATK and VXE mouse commands, model numbers and sensor ranges
 Mouse commands and model numbers of Razer, LAMZU, Scyrox, VGN and the brands in docs/MICE.md, and where the 3955 sensor keeps its DPI
   https://github.com/OpenMouse-Project/mouse-protocol (AGPL-3.0-or-later). Consulted for protocol facts only: Hayen's code was written separately and contains none of its code.
   That project credits https://github.com/openrazer/openrazer for much of the Razer information.
-  https://github.com/openrazer/openrazer (GPL-2.0-or-later): Viper V4 Pro and Basilisk V4 Pro, protocol facts only, no code used
+  https://github.com/openrazer/openrazer (GPL-2.0-or-later): Viper V4 Pro, Basilisk V4 Pro, Viper, Viper Mini and Cobra, protocol facts only, no code used
   https://github.com/Couiz/rztray (MIT License, Copyright (c) 2026 The rztray contributors): lift-off, sensor angle, dynamic sensitivity, low battery level and receiver lights of the Viper V4 Pro, protocol facts only
+  https://github.com/VitaminDB/ardor-mouse (MIT License): which interfaces an ARDOR GAMING mouse uses, protocol facts only
 
 
 Magnetic keyboards added in 0.22 (docs/KEYBOARDS.md). All of these were consulted for protocol facts only: Hayen's code was written separately and contains none of theirs.

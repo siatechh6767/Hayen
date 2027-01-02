@@ -1,4 +1,4 @@
-## Hayen 0.28 마우스 목록 / Mouse list
+## Hayen 0.41 마우스 목록 / Mouse list
 
 WLMouse Beast X와 G-Wolves Fenrir는 사용자가 실제 마우스에서 DPI 변경과 저장을 확인했습니다. 나머지는 모두 가상 장치로만 테스트했습니다. 별표(*)는 참고한 공개 프로젝트에서 변경이 확인된 모델이라 바로 바꿀 수 있고, 나머지는 "변경 허용"을 누른 뒤 바꿀 수 있습니다.
 A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves Fenrir. All others are simulated only. A star (*) marks models whose changes were confirmed by the public project consulted; the others ask you to press "Allow Changes" first.
@@ -7,8 +7,9 @@ A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves
 |---|---|---|
 | AJAZZ | NJ07, NJ08 (MC, MC PRO), AJ200, AJ200P AI, AJ139 V2 MC, AJ159 Apex, AJ179 PRO | |
 | Angry Miao | Infinity .100 | |
+| ARDOR GAMING | Ulta | |
 | ASUS ROG | Gladius II, Gladius III Wireless AimPoint, Strix Impact III, Harpe Ace Aim Lab, Harpe Ace Mini*(케이블 / cable) | |
-| Attack Shark | R2*, R3, X3 Pro, R5 Ultra, R6, R8, RS3 Ultra, V2 Air | R2·R3 일부 번호는 보기 전용 / some R2 and R3 ids view only |
+| Attack Shark | R2*, R3, X3 Pro, R5 Ultra, R6, R8, RS3 Ultra, V2 Air, V8 | V8은 LOD 미지원 / no lift-off on V8. R2·R3 일부 번호는 보기 전용 / some R2 and R3 ids view only |
 | AULA | SC590 Pro, SC380 Pro | SC380 Pro는 수신기만 / receiver only |
 | A4Tech Bloody | R36 Ultra* | |
 | Cooler Master | MM711, MM712 | |
@@ -17,6 +18,7 @@ A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves
 | Darmoshark | M2 SE, M2 Ultra, M3 Ultra, M3 Micro V2, M4, M5 V2, M5 Air V2, M6, M6 Ultra, M9, M9 Pro, AIR28 | |
 | 8BitDo | Retro R8 | |
 | Endgame Gear | OP1 8K, XM2 8K, OP1w 4K, XM2w 4K, OP1we, XM2we, EL1 | 서로 다른 DPI 단계를 여러 개 쓰면 보기 전용 / view only while several different DPI stages are on |
+| EWEADN | Z7 | LOD 미지원 / no lift-off |
 | Fantech | Helios II Pro | |
 | Finalmouse | UltralightX, Starlight X | Starlight X는 폴링레이트 보기만 / polling view only on Starlight X |
 | Glorious | Model I | Model O, O-, D, D-, O Eternal은 보기 전용 / view only |
@@ -30,6 +32,7 @@ A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves
 | Instant, Sades, Redgear | A825 (Sades Kaze), X13 Pro | |
 | Keychron | M6*(케이블 / cable) 등 66개 번호 / 66 ids | 무선 수신기는 미지원 / receivers not supported |
 | K-snake | X11 | |
+| Hator | Quasar 3 Ultra 8K | 수신기만, 개정판은 미지원 / receiver only, not the later revision |
 | LAMZU | Inca, Maya, Maya X, Thorn, Tachi, Atlantis Mini, OG 등 / and more | |
 | LEOBOG, Royal Kludge | GM3*, M30 | |
 | Lingbao | M5 Pro | |
@@ -37,7 +40,7 @@ A user confirmed changing and keeping DPI on a real WLMouse Beast X and G-Wolves
 | MCHOSE | A5 Pro Max, A7 V2, A7 Ultra, L7 계열 / families | A5·A7 V3, K5, K7 V2, R7 Ultra, V7, G3 V3은 보기 전용 / view only |
 | Microsoft | Pro IntelliMouse, Classic IntelliMouse | |
 | Motospeed | X6 | |
-| Ninjutso | Sora V2, Sora V3 | |
+| Ninjutso | Sora V2, Sora V3, Sora 4K | 2022년형 첫 Sora(1K)는 미지원 / the first Sora (1K, 2022) is not supported |
 | Noir | M2-NEX | |
 | Orbital | Ghost, Pathfinder V2 | Pathfinder V1은 보기 전용 / view only |
 | Pulsar | X2, X2H, X2A, X3, Xlite (CrazyLight 포함 / included), TenZ, ZywOo The Chosen X*, Pro Series* | 일부 모델은 폴링레이트 보기만 / polling view only on some |
@@ -74,7 +77,7 @@ Shown under "Advanced" on the mouse page since 0.27. Only settings the mouse ans
 | Hitscan | 디바운스 / debounce, 절전 시간 / sleep; Hyperlight X·N: 경쟁 모드 / competitive, 하이퍼 모드 / hyper, Motion Sync, 센서 각도 / angle, 클릭 방식 / click mode |
 | Endgame Gear | OP1·XM2 8K, EL1, 4K: 슬램 클릭 방지 / slam click filter, 클릭 방식(GX) / GX click mode, 흔들림 필터 / jitter filter, 최고 성능 / highest performance (모델에 따라 / by model) |
 | ATK, VXE | 디바운스 / debounce, 절전 시간 / sleep; 모델에 따라 / by model: 센서 모드 / sensor mode, 경쟁 모드 / competitive, 장거리 모드 / long range, 센서 각도 / angle |
-| Pulsar, Fantech, Scyrox, VGN, GravaStar, Teevolution, Zaopin, Attack Shark V2 Air·RS3 Ultra | 디바운스 / debounce, 절전 시간 / sleep, 성능·터보 모드 / performance or turbo mode, 센서 각도 / angle (모델에 따라 / by model) |
+| Pulsar, Fantech, Scyrox, VGN, GravaStar, Teevolution, Zaopin, Attack Shark V2 Air·RS3 Ultra·V8, Ninjutso Sora 4K, EWEADN Z7, Hator, ARDOR GAMING | 디바운스 / debounce, 절전 시간 / sleep, 성능·터보 모드 / performance or turbo mode, 센서 각도 / angle (모델에 따라 / by model) |
 | Razer | 절전 시간 1~15분, 무선 모델 / sleep 1-15 min, wireless models; Viper V4 Pro, Basilisk V4 Pro: LOD(들 때와 내려놓을 때 따로 조절 가능), 센서 각도, 동적 감도, 배터리 부족 기준 / lift-off (lift and landing can be set apart), angle, dynamic sensitivity, low battery level; Viper V4 Pro: 수신기 표시등 / receiver lights |
 | Keychron | 디바운스 / debounce, 절전 시간 / sleep; 지원 모델 / where supported: 20K FPS, 센서 각도 / angle; 마그네틱 스위치 HE 모델 / HE models with magnetic switches: 입력 지점, 래피드 트리거 / actuation, rapid trigger |
 | MCHOSE | 센서 모드 / sensor mode, 센서 각도 / angle, 디바운스 / debounce, 절전 시간 / sleep (V3 계열은 보기만 / V3 view only) |

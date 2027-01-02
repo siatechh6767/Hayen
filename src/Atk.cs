@@ -45,14 +45,35 @@ namespace Hayen
         static Model Kin(string name, int rate, int max, bool safe, string url, params int[] lods) { return new Model { Name = name, Rate = rate, Min = 50, Max = max, Known = true, Direct = true, Safe = safe, Wide = max >= 50000, Om = max == 45000, Slow = rate == 1000 && name.StartsWith("LAMZU"), Lods = lods, Url = url }; }
         // These say who they are in a handshake. Several makers share a USB number here, so nothing else settles it.
         static bool Pulsar(Device d) { return d.Vendor == 0x3710 || d.Vendor == 0x3554 && d.Product >= 0xF507 && d.Product <= 0xF509; }
-        static readonly int[] Shared = { 0xF507, 0xF508, 0xF509, 0xF50D, 0xF50F, 0xF510, 0xF515, 0xF517, 0xF520, 0xF521, 0xF522, 0xF523, 0xF524, 0xF526, 0xF527, 0xF548, 0xF549, 0xF54B, 0xF575, 0xF576, 0xF577, 0xF5BB, 0xF5F6, 0xF5F7, 0xFB35 };
-        static bool Greets(Device d) { return d.Page != 0xFF05 && (d.Vendor == 0x3710 || d.Vendor == 0x3554 && Shared.Contains(d.Product)); }
+        static readonly int[] Shared = { 0xF507, 0xF508, 0xF509, 0xF50D, 0xF50F, 0xF510, 0xF515, 0xF517, 0xF51A, 0xF51B, 0xF520, 0xF521, 0xF522, 0xF523, 0xF524, 0xF526, 0xF527, 0xF548, 0xF549, 0xF54B, 0xF575, 0xF576, 0xF577, 0xF5BB, 0xF5F6, 0xF5F7, 0xFB35 };
+        /// <summary>An older build of the same controller takes requests as feature reports and answers on a second interface. Several makers share its two numbers.</summary>
+        public static bool Split(Device d) { return d.Vendor == 0x25A7 && (d.Product == 0xFA7B || d.Product == 0xFA7C) && d.Page == 0xFF02 && d.Usage == 2 && d.Feature == 17; }
+        /// <summary>Makes the two interfaces look like one: requests go out on the first, answers come from the second under report 9.</summary>
+        class TwoWay : IPipe
+        {
+            readonly IPipe mouth, ear;
+            public TwoWay(IBus bus, Device d)
+            {
+                var l = bus.List().Where(x => x.Vendor == d.Vendor && x.Product == d.Product && x.Page == 0xFF01 && x.Input == 17).ToList(); if (l.Count > 1) l = l.Where(x => Unit(x) == Unit(d)).ToList(); if (l.Count != 1) throw new Exception("마우스 응답 없음");
+                mouth = bus.Open(d, false); try { ear = bus.Open(l[0], true); } catch { mouth.Dispose(); throw; }
+            }
+            static string Unit(Device d) { var m = System.Text.RegularExpressions.Regex.Match(d.Path, @"^(.*?)(&col\w\w)?#([^&#]+&[^&#]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return (m.Groups[1].Value + m.Groups[3].Value).ToLowerInvariant(); }
+            public void Write(byte[] q) { if (!mouth.SetFeature(q)) throw new Exception("마우스 응답 없음"); } public byte[] Read(int n) { return Read(n, 900); }
+            public byte[] Read(int n, int ms) { var r = ear.Read(n, ms); if (r[0] == 9) { if (Sound(r)) r[16]++; r[0] = 8; } else r[0] = 0; return r; } // the sum counts the report number too
+            public bool SetFeature(byte[] q) { return false; } public bool GetFeature(byte[] r) { return false; } public void Dispose() { mouth.Dispose(); ear.Dispose(); }
+        }
+        static bool Greets(Device d) { return d.Page != 0xFF05 && (d.Vendor == 0x379A || Split(d) || d.Vendor == 0x3710 || d.Vendor == 0x3554 && Shared.Contains(d.Product)); }
         static readonly int[] Low3 = { 3, 1, 2 }, Low2 = { 1, 2 };
         /// <summary>The model a handshake names, or null when Hayen does not know that pair.</summary>
         static Model Meet(Device d, int cid, int mid, int type)
         {
             int hz = type == 1 ? 4000 : type == 3 || type == 5 ? 8000 : type == 4 ? 2000 : 1000; Model m = null; string s;
-            if (Pulsar(d)) { bool newer = d.Vendor == 0x3710; s = cid == (newer ? 0x57 : 6) ? PulsarMakers.Named(cid, mid) : null; if (s == null) return null; m = Kin(s, hz, newer ? 32000 : 26000, false, PulsarMakers.Url, newer ? Low3 : Low2); m.Ultra = newer; if (newer) m.Min = 10; m.Held = true; }
+            if (Split(d)) { if (cid == 8 && mid == 7) { m = Kin("ARDOR GAMING Ulta", 1000, 26000, false, null, Low2); m.Held = true; } }
+            else if (d.Vendor == 0x379A) { if (cid == 40 && mid == 9) m = Kin("Hator Quasar 3 Ultra 8K", hz, 30000, false, "https://hator.io/", Low3); }
+            else if (d.Product == 0xF51A || d.Product == 0xF51B) { if (cid == 0x11 && mid == 1) m = Kin("Ninjutso Sora 4K", d.Product == 0xF51B ? 4000 : 1000, 26000, false, "https://ninjutso.com/pages/download", Low2); }
+            else if (cid == 0x29) { if (mid == 8 && (d.Product == 0xF515 || d.Product == 0xF517)) m = Kin("EWEADN Z7", 8000, 30000, false, "https://www.eweadn.com/", new int[0]); } // what its height codes mean is not known
+            else if (cid == 0x7C && mid == 5) m = Kin("Attack Shark V8", hz, 42000, false, "https://attackshark.com/", new int[0]); // likewise
+            else if (Pulsar(d)) { bool newer = d.Vendor == 0x3710; s = cid == (newer ? 0x57 : 6) ? PulsarMakers.Named(cid, mid) : null; if (s == null) return null; m = Kin(s, hz, newer ? 32000 : 26000, false, PulsarMakers.Url, newer ? Low3 : Low2); m.Ultra = newer; if (newer) m.Min = 10; m.Held = true; }
             else if (cid == 0x3E) { s = d.Product == 0xF515 || d.Product == 0xF517 ? "V8S" : new[] { 1, 10, 11 }.Contains(mid) ? "V8" : new[] { 2, 12, 13 }.Contains(mid) ? "V6" : null; if (s != null) m = s == "V8S" ? Kin("Scyrox V8S", 8000, 50000, false, "https://www.scyrox.net/", 1, 2, 3, 4, 5) : Kin("Scyrox " + s, hz, 30000, false, "https://www.scyrox.net/", Low3); }
             else if (cid == 0x7C) { if (mid == 0x0E || mid == 0x13) m = Kin(mid == 0x0E ? "Attack Shark RS3 Ultra" : "Attack Shark V2 Air", hz, mid == 0x0E ? 52000 : 60000, false, "https://attackshark.com/", 1, 2, 3, 4, 5); }
             else if (cid == 7) { bool top = mid >= 4 && mid <= 6; s = mid == 1 ? "Z1 PRO" : mid == 2 || mid == 11 ? "Z2" : mid == 3 ? "Z2 mini" : mid == 4 ? "Z1 PRO MAX" : mid == 5 ? "Z2 MAX" : mid == 6 ? "Z2 mini MAX" : null; if (s != null) m = Kin("Zaopin " + s, hz, top ? 30000 : 26000, mid == 1 && d.Product != 0xF527, null, top ? Low3 : Low2); }
@@ -73,10 +94,10 @@ namespace Hayen
         public static int Count { get { return Models.Count; } } public static Model Find(bool v2, int cid, int mid) { return Models.Find(x => x.V2 == v2 && x.Cid == cid && x.Mid == mid); }
         // receivers and the fastest rate each can carry
         static readonly int[] R8 = {  0xF517, 0xF5F7, 0xFB56, 0x1040, 0x101B, 0x1031, 0x111A, 0x111B, 0x1159, 0x115E, 0x11A7, 0x11C8, 0x11CD, 0x11DC, 0x11CE, 0x11D8, 0x11D9, 0x11F4, 0x11FD, 0x11FE, 0x1278, 0x1279, 0x127A, 0x127B, 0x12CC, 0x12E9, 0x1303 }, R4 = {  0xF510, 0x11A9, 0xF505, 0xF58D }, R1 = {  0xF50D, 0x101A, 0x104D, 0x1085, 0x10C9, 0x1216, 0x133F, 0xF400, 0xF50B, 0xF58A, 0xF58E };
-        public static bool Wireless(Device d) { return Greets(d) ? !new[] { 0xF507, 0xF50F, 0xF515, 0xF526, 0xF549, 0xF576, 0xF5F6 }.Contains(d.Product) : R8.Contains(d.Product) || R4.Contains(d.Product) || R1.Contains(d.Product) || new[] { "dongle", "receiver", "8k", "4k" }.Any(w => d.Name.ToLowerInvariant().Contains(w)); }
+        public static bool Wireless(Device d) { return Greets(d) ? !new[] { 0xFA7B, 0xF51A, 0xF507, 0xF50F, 0xF515, 0xF526, 0xF549, 0xF576, 0xF5F6 }.Contains(d.Product) : R8.Contains(d.Product) || R4.Contains(d.Product) || R1.Contains(d.Product) || new[] { "dongle", "receiver", "8k", "4k" }.Any(w => d.Name.ToLowerInvariant().Contains(w)); }
 
-        readonly IPipe pipe; readonly Device dev; readonly bool v2, air; bool loose, held, single; int cid, mid, profile, stage; Model model; public MouseInfo Info { get; private set; }
-        public AtkSession(IBus bus, Device d) { if (d == null || !d.IsAtk) throw new Exception("연결된 마우스 모델 미확인"); dev = d; v2 = d.Page == 0xFF05; air = Wireless(d); pipe = bus.Open(d, true); }
+        readonly IPipe pipe; readonly Device dev; readonly int wide, deep; readonly bool v2, air; bool loose, held, single; int cid, mid, profile, stage; Model model; public MouseInfo Info { get; private set; }
+        public AtkSession(IBus bus, Device d) { if (d == null || !d.IsAtk) throw new Exception("연결된 마우스 모델 미확인"); dev = d; v2 = d.Page == 0xFF05; air = Wireless(d); bool split = Split(d); wide = split ? 17 : d.Output; deep = split ? 17 : d.Input; pipe = split ? new TwoWay(bus, d) : bus.Open(d, true); }
         public void Dispose() { if (held) try { Hold(false); } catch { } pipe.Dispose(); }
 
         // ---- transport ----
@@ -86,7 +107,7 @@ namespace Hayen
             if (quick) ms = 200; for (int n = 0; n < (quick ? 1 : 2); n++)
             {
                 pipe.Write(q); var until = DateTime.UtcNow.AddMilliseconds(ms);
-                for (int i = 0; i < 400; i++) { int left = (int)(until - DateTime.UtcNow).TotalMilliseconds; if (left <= 0) break; byte[] r; try { r = pipe.Read(dev.Input, left); } catch { break; } if (r[0] == 8 && mine(r)) return r; }
+                for (int i = 0; i < 400; i++) { int left = (int)(until - DateTime.UtcNow).TotalMilliseconds; if (left <= 0) break; byte[] r; try { r = pipe.Read(deep, left); } catch { break; } if (r[0] == 8 && mine(r)) return r; }
             }
             throw new Exception("마우스 응답 없음");
         }
@@ -95,7 +116,7 @@ namespace Hayen
         byte[] Maybe(int key, Func<byte[]> ask) { quick = !sure.Contains(key); try { var r = ask(); sure.Add(key); return r; } catch { return null; } finally { quick = false; } }
         byte[] Row(byte cmd, int at, int len, byte[] data)
         {
-            var q = new byte[dev.Output]; q[0] = 8; q[1] = cmd; q[3] = (byte)(at >> 8); q[4] = (byte)at; q[5] = (byte)len; if (data != null) data.CopyTo(q, 6); q[16] = (byte)(0x55 - q.Take(16).Sum(x => x)); return q; // all 17 bytes add up to 0x55
+            var q = new byte[wide]; q[0] = 8; q[1] = cmd; q[3] = (byte)(at >> 8); q[4] = (byte)at; q[5] = (byte)len; if (data != null) data.CopyTo(q, 6); q[16] = (byte)(0x55 - q.Take(16).Sum(x => x)); return q; // all 17 bytes add up to 0x55
         }
         static bool Sound(byte[] r) { return (r.Take(17).Sum(x => x) & 255) == 0x55; }
         byte[] Ask(byte cmd, int ms = 600) { return Trade(Row(cmd, 0, 0, null), ms, r => Sound(r) && r[1] == cmd && r[2] == 0).Skip(5).ToArray(); } // length, then data
@@ -183,7 +204,8 @@ namespace Hayen
         readonly Extras extras = new Extras(); static readonly string[] Modes = { "Basic", "Competitive", "Competitive Max" };
         static readonly int[] Naps = { 30, 60, 120, 300, 600, 1800 }, NapsR1 = { 30, 60, 120, 180, 300, 1200, 1500, 1800 }, NapsPulsar = { 10, 30, 60, 120, 300, 600, 1800 }, BounceR1 = { 0, 1, 2, 4, 8, 15, 20 };
         /// <summary>Single settings the other makers keep as a value and its complement. Address 8 and E1 mean this on one model each.</summary>
-        IEnumerable<int> Cells { get { return new[] { 0xA9, 0xAD, 0xB5, 0xB7, 0xB9, 0xBD, 0xBF }.Concat(model.Name == "Scyrox V8S" ? new[] { 8 } : model.Name == "Attack Shark V2 Air" ? new[] { 0xE1 } : new int[0]); } }
+        IEnumerable<int> Cells { get { return new[] { 0xA9, 0xAD, 0xB5, 0xB7, 0xB9, 0xBD, 0xBF }.Concat(model.Name == "Scyrox V8S" ? new[] { 8 } : TurboE1 ? new[] { 0xE1 } : new int[0]); } }
+        bool TurboE1 { get { return model.Name == "Attack Shark V2 Air" || model.Name == "Attack Shark V8"; } }
         static int Signed(int v) { return v > 127 ? v - 256 : v; }
         /// <summary>Where any time in the given steps is allowed, the current one joins the list.</summary>
         static int[] With(int[] list, int now, int min, int step) { return now >= min && now % step == 0 ? list.Union(new[] { now }).OrderBy(v => v).ToArray() : list; }
@@ -213,22 +235,28 @@ namespace Hayen
         /// <summary>The other makers. Same addresses, but not every maker uses each of them the same way.</summary>
         void Others(byte[] head, byte[] row)
         {
-            Func<string, bool> by = s => model.Name.StartsWith(s); bool pulsar = Pulsar(dev), nordic = pulsar && dev.Vendor == 0x3554, scyrox = by("Scyrox"), shark = by("Attack Shark"), tee = by("Teevolution"), grava = by("GravaStar"), v8s = model.Name == "Scyrox V8S";
-            Offer("debounce", Value(row, 0), Extra.Range(0, scyrox && !v8s || by("VGN") ? 30 : tee || by("Zaopin") ? 20 : 15), v => Put(0xA9, Pair(v)));
+            Func<string, bool> by = s => model.Name.StartsWith(s); bool pulsar = Pulsar(dev), nordic = pulsar && dev.Vendor == 0x3554, scyrox = by("Scyrox"), shark = by("Attack Shark"), tee = by("Teevolution"), grava = by("GravaStar"), v8s = model.Name == "Scyrox V8S", z7 = by("EWEADN"), sora = by("Ninjutso"), ulta = by("ARDOR"), hator = by("Hator"), v8 = model.Name == "Attack Shark V8";
+            Offer("debounce", Value(row, 0), Extra.Range(0, scyrox && !v8s || by("VGN") ? 30 : tee || hator || by("Zaopin") ? 20 : 15), v => Put(0xA9, Pair(v)));
             if (by("Zaopin")) return; // keeps its other settings elsewhere
             var b = Maybe(0xB5, () => Get(0xB5, 10)); int peak = b == null ? -1 : Value(b, 0);
             // older Pulsar mice sleep by the second timer. Some makers' own tools always set both alike
-            int nap = nordic ? b == null ? -1 : Value(b, 2) * 10 : Value(row, 4) * 10; bool twin = pulsar || scyrox || shark || by("Fantech");
-            Offer("sleep", nap, grava ? new[] { 10, 30, 60, 120, 180, 300, 600, 900 } : scyrox || shark || by("LAMZU") || by("Redragon") ? With(new[] { 10, 30, 60, 300, 600, 1800 }, nap, 10, 10) : NapsPulsar, v => { if (!nordic) Put(0xAD, Pair(v / 10)); if (twin) Put(0xB7, Pair(v / 10)); });
+            int nap = nordic ? b == null ? -1 : Value(b, 2) * 10 : Value(row, 4) * 10; bool twin = pulsar || scyrox || shark && !v8 || z7 || ulta || by("Fantech");
+            Offer("sleep", nap, grava ? new[] { 10, 30, 60, 120, 180, 300, 600, 900 } : scyrox || shark || z7 || sora || hator || by("LAMZU") || by("Redragon") ? With(new[] { 10, 30, 60, 300, 600, 1800 }, nap, 10, 10) : NapsPulsar, v => { if (!nordic) Put(0xAD, Pair(v / 10)); if (twin) Put(0xB7, Pair(v / 10)); });
             if (v8s)
             {
                 // 20,000 scans a second only work in competitive mode, so the two are one choice
                 int fast = head[8] == 0 ? 0 : Value(head, 8); if (fast >= 0 && fast < 2 && peak >= 0 && peak < 2) Offer("mode", peak == 0 ? 0 : 1 + fast, new[] { 0, 1, 2 }, v => { if (v < 2) Put(8, Pair(0)); Put(0xB5, Pair(v == 0 ? 0 : 1)); if (v == 2) Put(8, Pair(1)); }, new[] { "Basic", "Competitive", "Competitive 20K" });
             }
-            else Offer(scyrox || shark ? "comp" : "perf", peak, Extra.OffOn, v => Put(0xB5, Pair(v)));
-            if (by("LAMZU") && b != null) Offer("hyper", Value(b, 4), Extra.OffOn, v => Put(0xB9, Pair(v)));
-            if (model.Name == "Attack Shark V2 Air") { var t = Maybe(0xE1, () => Get(0xE1, 2)); if (t != null) Offer("turbo", t[0] == 0 ? 0 : Value(t, 0), Extra.OffOn, v => Put(0xE1, Pair(v))); }
-            if ((scyrox || shark) && b != null) { var on = Maybe(0xBF, () => Get(0xBF, 2)); var d = on == null ? null : Turn(b.Skip(8).Concat(on).ToArray(), 0, 2); if (d != null) Offer("angle", d.Value, Extra.Range(-30, 30), v => { if (Value(Get(0xBF, 2), 0) != 1) Put(0xBF, Pair(1)); Put(0xBD, Pair(v & 255)); }); }
+            else Offer(scyrox || shark || z7 ? "comp" : "perf", peak, Extra.OffOn, v => Put(0xB5, Pair(v)));
+            if ((by("LAMZU") || sora) && b != null) Offer("hyper", Value(b, 4), Extra.OffOn, v => Put(0xB9, Pair(v)));
+            if (TurboE1) { var t = Maybe(0xE1, () => Get(0xE1, 2)); if (t != null) Offer("turbo", t[0] == 0 ? 0 : Value(t, 0), Extra.OffOn, v => Put(0xE1, Pair(v))); }
+            if (sora && b != null)
+            {
+                // from the factory both places are empty, which is 0 degrees and off
+                var on = Maybe(0xBF, () => Get(0xBF, 2)); bool empty = on != null && on.All(v => v == 255) && (b[8] == 255 && b[9] == 255 || Value(b, 8) == 0); var d = on == null ? null : empty ? 0 : Turn(b.Skip(8).Concat(on).ToArray(), 0, 2);
+                if (d != null) Offer("angle", d.Value, Extra.Range(-5, 5), v => { if (Value(Get(0xBF, 2), 0) != 1) { Put(0xBD, Pair(0)); Put(0xBF, Pair(1)); } Put(0xBD, Pair(v & 255)); });
+            }
+            if ((scyrox || shark || z7) && b != null) { var on = Maybe(0xBF, () => Get(0xBF, 2)); var d = on == null ? null : Turn(b.Skip(8).Concat(on).ToArray(), 0, 2); if (d != null) Offer("angle", d.Value, Extra.Range(-30, 30), v => { if (Value(Get(0xBF, 2), 0) != 1) Put(0xBF, Pair(1)); Put(0xBD, Pair(v & 255)); }); }
         }
 
         void Newer(byte[] c)
@@ -287,6 +315,19 @@ namespace Hayen
     /// <summary>Simulated ATK or VXE mouse of either generation. Like the real one, the older kind forgets changes that were never stored.</summary>
     public class SimAtk : IPipe
     {
+        /// <summary>The older build with two interfaces, as a bus of its own. Lone leaves the answering one out.</summary>
+        public class Pair : IBus
+        {
+            public readonly State S; readonly SimAtk mouse; public bool Lone; public Pair(State s) { S = s; mouse = new SimAtk(s); }
+            Device At(int page, string col) { return new Device { Path = @"\\?\hid#vid_25a7&mi_01&" + col + @"#8&1a&0&0004#x", Name = "2.4G Wireless Receiver", Vendor = 0x25A7, Product = S.Pid, Page = page, Usage = page == 0xFF01 ? 0 : 2, Input = page == 0xFF01 ? 17 : 0, Feature = page == 0xFF01 ? 0 : 17 }; }
+            public List<Device> List() { var l = new List<Device> { At(0xFF02, "col05") }; if (!Lone) l.Add(At(0xFF01, "col04")); return l; } public IPipe Open(Device d, bool overlapped) { return new Half { mouse = mouse, ear = d.Page == 0xFF01 }; }
+            class Half : IPipe
+            {
+                public SimAtk mouse; public bool ear; public void Dispose() { } public void Write(byte[] b) { throw new Exception("no output report"); } public bool GetFeature(byte[] r) { return false; }
+                public bool SetFeature(byte[] q) { if (ear || q.Length != 17) return false; mouse.Write(q); return true; } public byte[] Read(int n) { return Read(n, 900); }
+                public byte[] Read(int n, int ms) { if (!ear) throw new Exception("HID timeout"); var r = mouse.Read(n, ms); if (r[0] == 8) { r[0] = 9; r[16]--; } return r; }
+            }
+        }
         public class State
         {
             public int Cell = 82, Plug, Far; public bool Gated = true, V2, On = true, FailSwitch, Mute, Held, Offline, NoBank; public int Type = -1; public int Cid = 2, Mid = 54, Pid = 0x1040, Vendor = 0x373B, Bank; public byte[][] Live = new byte[4][], Flash = new byte[4][]; public byte[] Config = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 30, 0, 4, 0, 0, 0, 0, 0, 0 }, Mem = new byte[120]; public List<string> Log = new List<string>(); public byte Target = 255; public string Name = "Wireless Dongle";
